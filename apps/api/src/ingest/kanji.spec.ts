@@ -293,3 +293,105 @@ describe('diffKanjiRows', () => {
     ]);
   });
 });
+
+describe('the taught reading (G.4.k, G.4.l)', () => {
+  // The 103 N5 records, as the cross-cutting spec reads them
+  // (placement/taught-reading.spec.ts has the extraction command).
+  const n5 = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, '__fixtures__/kanjidic2-n5.json'),
+      'utf-8',
+    ),
+  ) as Kd2Character[];
+  const ICHI = n5.find((c) => c.literal === '一')!;
+  const supplement = (over: Partial<KanjiSupplement>): KanjiSupplement => ({
+    meanings: {},
+    words: {},
+    readings: {},
+    ...over,
+  });
+
+  it('stores the named reading as KANJIDIC2 writes it, and changes nothing else', () => {
+    expect(buildKanjiItem(ICHI).reading).toBe('ひと-');
+    const item = buildKanjiItem(ICHI, supplement({ readings: { 一: 'イチ' } }));
+    expect(item.reading).toBe('イチ');
+    expect({ ...item, reading: null }).toEqual({
+      ...buildKanjiItem(ICHI),
+      reading: null,
+    });
+  });
+
+  it('keeps the first kun, then on, reading for a kanji it does not name', () => {
+    const named = supplement({ readings: { 一: 'イチ' } });
+    expect(buildKanjiItem(NICHI, named)).toEqual(buildKanjiItem(NICHI));
+  });
+
+  it("refuses a reading that is not exactly one of the character's KANJIDIC2 readings", () => {
+    expect(() =>
+      buildKanjiItem(ICHI, supplement({ readings: { 一: 'イッ' } })),
+    ).toThrow(/"イッ" isn't a KANJIDIC2 reading of 一/);
+    // KANJIDIC2 writes ひと- and ひと.つ: the bare stem is not its string.
+    expect(() =>
+      buildKanjiItem(ICHI, supplement({ readings: { 一: 'ひと' } })),
+    ).toThrow(/"ひと" isn't a KANJIDIC2 reading of 一/);
+    // The same reading in the other script is not its string either.
+    expect(() =>
+      buildKanjiItem(ICHI, supplement({ readings: { 一: 'いち' } })),
+    ).toThrow(/"いち" isn't a KANJIDIC2 reading of 一/);
+  });
+
+  it('refuses a verb kanji whose reading is not its verb', () => {
+    expect(() =>
+      buildKanjiItem(
+        SHOKU,
+        supplement({ words: { 食: 'た.べる' }, readings: { 食: 'ショク' } }),
+      ),
+    ).toThrow(/食 is taught in the verb "た.べる", so its reading must be/);
+    const verb = buildKanjiItem(
+      SHOKU,
+      supplement({ words: { 食: 'た.べる' }, readings: { 食: 'た.べる' } }),
+    );
+    expect(verb.reading).toBe('た.べる');
+    expect(verb.data.word_reading).toBe('た.べる');
+  });
+
+  it('refuses a readings key outside the N5 set, before writing', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanji-'));
+    const source = path.join(dir, 'kanjidic2.json');
+    fs.writeFileSync(source, JSON.stringify({ characters: [NICHI, DOU] }));
+    const upsert = jest.fn();
+    const prisma = { item: { upsert } } as unknown as PrismaClient;
+    await expect(
+      ingestKanji(prisma, source, {
+        supplement: supplement({ readings: { 同: 'ドウ' } }),
+      }),
+    ).rejects.toThrow(/1 character\(s\) that aren't N5 kanji in this file: 同/);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('the dry run names each reading change', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanji-'));
+    const source = path.join(dir, 'kanjidic2.json');
+    fs.writeFileSync(source, JSON.stringify({ characters: [NICHI, ICHI] }));
+    const stored = [buildKanjiItem(NICHI), buildKanjiItem(ICHI)];
+    const prisma = {
+      item: {
+        findMany: jest.fn().mockResolvedValue(stored),
+        upsert: jest.fn(),
+      },
+    } as unknown as PrismaClient;
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      await ingestKanji(prisma, source, {
+        dryRun: true,
+        supplement: supplement({ readings: { 一: 'イチ' } }),
+      });
+      expect(log.mock.calls.map(([line]) => line as string)).toEqual([
+        'ja:kanji:一  reading: "ひと-" → "イチ"',
+        'ingest:items kanji --dry-run — 1 of 2 N5 kanji rows would change; nothing written',
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});

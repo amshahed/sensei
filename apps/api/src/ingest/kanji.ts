@@ -182,8 +182,8 @@ export function diffKanjiRows(
 
 /**
  * Upserts every N5 kanji from a KANJIDIC2 file, with the committed supplement
- * applied (G.4.g, G.4.l). `dryRun` prints what would change, field by field, and
- * writes nothing: how a live apply is checked before it runs.
+ * applied (G.4.g, G.4.l). `dryRun` prints what would change, field by field,
+ * and writes nothing: how a live apply is checked before it runs.
  */
 export async function ingestKanji(
   prisma: PrismaClient,

@@ -11,6 +11,7 @@ import type {
 } from '@sensei/types';
 import { MasteryService } from '../mastery/mastery.service';
 import { learnerSurface } from '../recall/learner-surface';
+import { namedKanjiReading } from '../recall/recall-question';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   type CurriculumState,
@@ -205,7 +206,11 @@ export class CurriculumService {
       const key: CurriculumKeyItemDto = {
         id: item.id,
         display: learnerSurface(item),
-        reading: item.reading,
+        // A kanji is named by the reading its lesson teaches (G.4.k).
+        reading:
+          item.type === 'KANJI'
+            ? namedKanjiReading(item.reading)
+            : item.reading,
         meaning: item.meaning,
       };
       const list = byLesson.get(lessonId);

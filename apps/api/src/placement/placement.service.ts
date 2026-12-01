@@ -236,8 +236,8 @@ export class PlacementService {
           },
         },
       }),
-      // Distractor pools. Only kana need `data` (script, rōmaji); vocab and
-      // kanji pools are built from display / reading / meaning alone.
+      // Distractor pools. Kana need `data` for script and rōmaji, and kanji
+      // for which are verbs (`word_reading`, G.4.k).
       this.prisma.item.findMany({
         where: { language: LANGUAGE, type: 'KANA' },
         select: RECALLABLE_ITEM_SELECT,
@@ -248,13 +248,7 @@ export class PlacementService {
           // The kana tier asks kana only: no word pool needed.
           type: { in: tier === 'FULL' ? ['VOCAB', 'KANJI'] : [] },
         },
-        select: {
-          id: true,
-          type: true,
-          display: true,
-          reading: true,
-          meaning: true,
-        },
+        select: RECALLABLE_ITEM_SELECT,
       }),
     ]);
 
@@ -277,10 +271,7 @@ export class PlacementService {
       if (last?.id === id) last.items.push(item);
       else chapters.push({ id, items: [item] });
     }
-    const pools = buildPools([
-      ...kanaPool,
-      ...wordPool.map((i) => ({ ...i, data: null })),
-    ]);
+    const pools = buildPools([...kanaPool, ...wordPool]);
     return samplePlacement(chapters, tier, pools, this.random);
   }
 

@@ -159,13 +159,15 @@ describe('placementQuestionFor (I.4.b formats)', () => {
     );
   });
 
-  it('kanji: reading + meaning parts; distractor readings share the script and are not its own', () => {
+  it('kanji: reading + meaning parts; the reading is shown in hiragana, and no choice is another reading of the kanji in any script', () => {
     const q = placementQuestionFor(kanjis[0], 'c1', pools, first)!;
     expect(q.parts.map((p) => p.label)).toEqual(['Reading', 'Meaning']);
     const [reading, meaning] = q.parts;
-    expect(reading.answer).toBe('ショク');
-    expect(reading.choices.every((c) => /^[゠-ヿ]/.test(c))).toBe(true);
-    expect(reading.choices).not.toContain('ジキ');
+    expect(reading.answer).toBe('しょく');
+    expect(reading.choices.every((c) => /^[ぁ-ゖ]+$/.test(c))).toBe(true);
+    for (const own of ['ジキ', 'じき', 'た(べる)', 'たべる']) {
+      expect(reading.choices).not.toContain(own);
+    }
     expect(meaning.answer).toBe('eat');
   });
 
@@ -322,5 +324,140 @@ describe('placementOutcome (first-miss rule, I.4.f)', () => {
     expect(placementOutcome(chapters, [{ chapterId: 'gone' }], [miss])).toEqual(
       { startChapterId: 'c1', skippedChapterIds: [] },
     );
+  });
+});
+
+describe('kanji: the reading its lesson teaches (G.4.k)', () => {
+  /** A kanji taught inside its verb: the supplement declares `word_reading`. */
+  const verb = (...args: Parameters<typeof kanji>) => {
+    const k = kanji(...args);
+    return { ...k, data: { ...k.data, word_reading: k.reading } };
+  };
+  // Readings as KANJIDIC2 3.6.2 writes them.
+  const shi = kanji('四', 'シ', 'four', ['シ'], ['よ', 'よ.つ', 'よっ.つ']);
+  const ko = kanji(
+    '子',
+    'こ',
+    'child',
+    ['シ', 'ス', 'ツ'],
+    ['こ', '-こ', 'ね'],
+  );
+  const shou = kanji(
+    '小',
+    'ショウ',
+    'little',
+    ['ショウ'],
+    ['ちい.さい', 'こ-', 'お-', 'さ-'],
+  );
+  const kou = kanji('校', 'コウ', 'school', ['コウ', 'キョウ']);
+  const taka = kanji('高', 'たか.い', 'tall', ['コウ'], ['たか.い', 'たか']);
+  const taberu = verb(
+    '食',
+    'た.べる',
+    'eat',
+    ['ショク', 'ジキ'],
+    ['く.う', 'く.らう', 'た.べる', 'は.む'],
+  );
+  const verbs = [
+    taberu,
+    verb('飲', 'の.む', 'drink', ['イン', 'オン'], ['の.む', '-の.み']),
+    verb('読', 'よ.む', 'read', ['ドク', 'トク', 'トウ'], ['よ.む', '-よ.み']),
+    verb('書', 'か.く', 'write', ['ショ'], ['か.く', '-が.き', '-がき']),
+  ];
+  const others = [
+    ...kanjis.filter((k) => !'食飲'.includes(k.display)),
+    shi,
+    ko,
+    shou,
+    kou,
+  ];
+  const taught = buildPools([...others, taka, ...verbs]);
+  const draws = (item: PlacementItem, n = 200) => {
+    const random = mulberry32(item.display.codePointAt(0)!);
+    return Array.from(
+      { length: n },
+      () => placementQuestionFor(item, 'c1', taught, random)!.parts[0],
+    );
+  };
+
+  it('pools: declared verbs with verbs, other readings without okurigana with others, in hiragana', () => {
+    expect([...taught.kanjiReadings.verbs].sort()).toEqual(
+      ['か(く)', 'た(べる)', 'の(む)', 'よ(む)'].sort(),
+    );
+    expect(taught.kanjiReadings.others).toEqual(
+      expect.arrayContaining(['しゅう', 'ひと', 'し', 'こ', 'しょう', 'こう']),
+    );
+    // 高's たか(い) is not a declared verb, so it is in neither pool.
+    expect(taught.kanjiReadings.others).not.toContain('たか(い)');
+    expect(taught.kanjiReadings.others.every((r) => !r.includes('('))).toBe(
+      true,
+    );
+  });
+
+  it('a verb kanji is answered by its verb, among verbs only: 食 is た(べる), never く(う)', () => {
+    for (const part of draws(taberu)) {
+      expect(part.answer).toBe('た(べる)');
+      expect(part.choices).toHaveLength(4);
+      for (const c of part.choices) expect(c).toMatch(/^[ぁ-ゖ]+\([ぁ-ゖ]+\)$/);
+      expect(part.choices).not.toContain('く(う)');
+    }
+  });
+
+  it('any other kanji has no verb among its choices', () => {
+    for (const item of [shi, ko, shou, kou, ...kanjis.slice(2)]) {
+      for (const part of draws(item)) {
+        expect(part.choices.every((c) => /^[ぁ-ゖ]+$/.test(c))).toBe(true);
+      }
+    }
+  });
+
+  it('no choice is another reading of the kanji, in either script', () => {
+    // 子 is read シ, the reading 四 is taught by.
+    for (const part of draws(ko)) {
+      expect(part.answer).toBe('こ');
+      expect(part.choices).not.toContain('し');
+    }
+    // 小 is read こ-, the reading 子 is taught by.
+    for (const part of draws(shou)) {
+      expect(part.answer).toBe('しょう');
+      expect(part.choices).not.toContain('こ');
+    }
+    for (const part of draws(shi)) {
+      expect(part.answer).toBe('し');
+      expect(new Set(part.choices).size).toBe(4);
+    }
+  });
+
+  it('校, stored in katakana, is asked as こう', () => {
+    const [part] = placementQuestionFor(kou, 'c1', taught, first)!.parts;
+    expect(part.answer).toBe('こう');
+  });
+
+  it('is not asked when the stored reading is not one of its own KANJIDIC2 readings', () => {
+    expect(
+      placementQuestionFor({ ...shi, reading: 'よん' }, 'c1', taught, first),
+    ).toBeNull();
+    expect(
+      placementQuestionFor({ ...shi, reading: null }, 'c1', taught, first),
+    ).toBeNull();
+  });
+
+  it('is not asked when its reading and its verb disagree', () => {
+    // A declared verb whose reading has no okurigana.
+    expect(
+      placementQuestionFor(
+        { ...taberu, reading: 'ショク' },
+        'c1',
+        taught,
+        first,
+      ),
+    ).toBeNull();
+    // An undeclared kanji whose reading has okurigana.
+    expect(placementQuestionFor(taka, 'c1', taught, first)).toBeNull();
+  });
+
+  it('a verb kanji with fewer than three other verbs is not asked', () => {
+    const thin = buildPools([...others, ...verbs.slice(0, 3)]);
+    expect(placementQuestionFor(taberu, 'c1', thin, first)).toBeNull();
   });
 });
