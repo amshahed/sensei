@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { ItemType } from '@sensei/types';
+import { toHiraganaChars } from '../common/japanese-script';
 import { learnerSurface } from './learner-surface';
 
 /** The minimal item shape needed to build a recall question. */
@@ -84,6 +85,30 @@ export function kanjiReading(
   return okurigana
     ? { answer: stem + okurigana, label: `${stem}(${okurigana})` }
     : { answer: stem, label: stem };
+}
+
+/**
+ * The one reading a kanji is named by, as a learner sees it (G.4.k): the
+ * stored `Item.reading` (the reading its lesson teaches, G.4.l) with
+ * KANJIDIC2's markers resolved, folded to hiragana the way the lessons write
+ * it. イチ → いち, た.べる → た(べる), ひと- → ひと, コウ → こう. Null for no
+ * reading.
+ *
+ * The only place a stored kanji reading becomes what a learner sees: placement
+ * and the outline use it. `LessonItemDto.reading` is still sent as stored,
+ * because no screen shows it; a screen that ever does must use this.
+ */
+export function namedKanjiReading(raw: string | null): string | null {
+  const reading = raw ? kanjiReading(raw) : null;
+  return reading ? toHiraganaChars(reading.label) : null;
+}
+
+/**
+ * What a reading says, whatever its script or marks, for telling whether two
+ * readings are the same: ショウ and しょう, た.べる and た(べる), こ- and こ.
+ */
+export function readingKey(s: string): string {
+  return toHiraganaChars(s.replace(/[-.()]/g, '').trim());
 }
 
 /**

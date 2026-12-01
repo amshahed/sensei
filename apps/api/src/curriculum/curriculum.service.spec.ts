@@ -98,6 +98,46 @@ describe('CurriculumService', () => {
         },
       ]);
     });
+
+    it('name a kanji by its taught reading in hiragana, with no KANJIDIC2 marks (G.4.k)', async () => {
+      const row = (type: string, display: string, reading: string) => ({
+        lessonId: 'l1',
+        item: {
+          id: `${type}:${display}`,
+          type,
+          display,
+          reading,
+          meaning: 'm',
+        },
+      });
+      const prismaFake = {
+        lessonItem: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              row('KANJI', '一', 'イチ'),
+              row('KANJI', '食', 'た.べる'),
+              row('KANJI', '人', 'ひと-'),
+              row('VOCAB', 'いち', 'いち'),
+              row('VOCAB', '一つ', 'ひとつ'),
+            ]),
+        },
+      };
+      const svc = new CurriculumService(
+        prismaFake as never,
+        {} as never,
+      ) as unknown as {
+        loadKeyItems(): Promise<Map<string, Array<{ reading: string }>>>;
+      };
+      const keys = (await svc.loadKeyItems()).get('l1')!;
+      expect(keys.map((k) => k.reading)).toEqual([
+        'いち',
+        'た(べる)',
+        'ひと',
+        'いち',
+        'ひとつ',
+      ]);
+    });
   });
 
   let service: CurriculumService;

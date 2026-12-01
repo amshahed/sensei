@@ -1,6 +1,8 @@
 import {
   kanjiReadings,
   kanjiWord,
+  namedKanjiReading,
+  readingKey,
   recapBackFor,
   type RecallableItem,
   recallQuestionFor,
@@ -314,5 +316,33 @@ describe('a verb kanji is asked through its verb (G.4.f, P2)', () => {
     expect(recapBackFor(taberu)).toBe(
       'eat\nショク・ジキ・く(う)・く(らう)・た(べる)・は(む)',
     );
+  });
+});
+
+describe("a kanji's named reading (G.4.k)", () => {
+  it('resolves the KANJIDIC2 markers and writes it in hiragana', () => {
+    expect(namedKanjiReading('イチ')).toBe('いち');
+    expect(namedKanjiReading('コウ')).toBe('こう');
+    expect(namedKanjiReading('キュウ')).toBe('きゅう');
+    expect(namedKanjiReading('た.べる')).toBe('た(べる)');
+    expect(namedKanjiReading('ひと-')).toBe('ひと');
+    expect(namedKanjiReading('ちい.さい')).toBe('ちい(さい)');
+    expect(namedKanjiReading('ひと')).toBe('ひと');
+  });
+
+  it('is null with no reading', () => {
+    expect(namedKanjiReading(null)).toBeNull();
+    expect(namedKanjiReading('')).toBeNull();
+    expect(namedKanjiReading('-')).toBeNull();
+  });
+
+  it('readingKey: the same reading in either script, with or without marks', () => {
+    expect(readingKey('ショウ')).toBe(readingKey('しょう'));
+    expect(readingKey('た.べる')).toBe(readingKey('た(べる)'));
+    expect(readingKey('た(べる)')).toBe('たべる');
+    expect(readingKey('こ-')).toBe('こ');
+    expect(readingKey('-こ')).toBe('こ');
+    expect(readingKey('シ')).toBe(readingKey('し'));
+    expect(readingKey('しょう')).not.toBe(readingKey('しよう'));
   });
 });

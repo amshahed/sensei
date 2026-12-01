@@ -3,7 +3,8 @@ import { learnerSurface } from '../recall/learner-surface';
 import {
   dataString,
   dataStrings,
-  kanjiReading,
+  namedKanjiReading,
+  readingKey,
   type RecallableItem,
 } from '../recall/recall-question';
 
@@ -72,16 +73,27 @@ export interface DistractorPools {
   /** Kana by script: [character, rōmaji]. */
   kana: Map<string, Array<[string, string]>>;
   vocabMeanings: string[];
-  /** Kanji primary readings, split by script so choices don't give it away. */
-  kanjiReadings: { katakana: string[]; hiragana: string[] };
+  /**
+   * Kanji named readings in hiragana (G.4.k), split so the brackets don't give
+   * the answer away: `verbs` are the declared verb kanji's verbs (た(べる)),
+   * `others` every other kanji's reading that has no okurigana (いち). An
+   * undeclared kanji whose reading has okurigana (たか(い)) is in neither.
+   */
+  kanjiReadings: { verbs: string[]; others: string[] };
   kanjiMeanings: string[];
 }
 
 const str = (data: unknown, key: string): string | null =>
   dataString(data, key)?.trim() || null;
 const strings = dataStrings;
-/** A KANJIDIC2 reading as shown in choices: 'ひと.つ' → 'ひと(つ)' (shared with Reviews). */
-const readingLabel = (raw: string): string => kanjiReading(raw)?.label ?? '';
+/**
+ * A kanji taught inside a verb (G.4.f): the kanji supplement declares it with
+ * `data.word_reading`. Only declared verbs count: a reading's ending is not
+ * evidence that it is a verb (ひと(つ) is a counter).
+ */
+const isVerbKanji = (item: PlacementItem) => !!str(item.data, 'word_reading');
+/** A named reading with okurigana, which shows the word it belongs to. */
+const hasOkurigana = (label: string) => label.includes('(');
 
 /**
  * How a kana sounds, for keeping sound-alikes out of each other's choices:
@@ -89,13 +101,12 @@ const readingLabel = (raw: string): string => kanjiReading(raw)?.label ?? '';
  */
 const SOUND: Record<string, string> = { wo: 'o', di: 'ji', du: 'zu' };
 const soundOf = (romaji: string) => SOUND[romaji] ?? romaji;
-const isKatakana = (s: string) => /^[゠-ヿ]/.test(s);
 
 export function buildPools(items: PlacementItem[]): DistractorPools {
   const pools: DistractorPools = {
     kana: new Map(),
     vocabMeanings: [],
-    kanjiReadings: { katakana: [], hiragana: [] },
+    kanjiReadings: { verbs: [], others: [] },
     kanjiMeanings: [],
   };
   for (const item of items) {
@@ -109,14 +120,12 @@ export function buildPools(items: PlacementItem[]): DistractorPools {
     } else if (item.type === 'VOCAB' && item.meaning?.trim()) {
       pools.vocabMeanings.push(item.meaning.trim());
     } else if (item.type === 'KANJI') {
-      if (item.reading?.trim()) {
-        const label = readingLabel(item.reading);
-        if (label) {
-          (isKatakana(label)
-            ? pools.kanjiReadings.katakana
-            : pools.kanjiReadings.hiragana
-          ).push(label);
-        }
+      const reading = namedKanjiReading(item.reading);
+      const verb = isVerbKanji(item);
+      if (reading && verb === hasOkurigana(reading)) {
+        (verb ? pools.kanjiReadings.verbs : pools.kanjiReadings.others).push(
+          reading,
+        );
       }
       if (item.meaning?.trim()) pools.kanjiMeanings.push(item.meaning.trim());
     }
@@ -124,17 +133,25 @@ export function buildPools(items: PlacementItem[]): DistractorPools {
   return pools;
 }
 
-/** Pick `n` distinct values from `pool` that aren't in `exclude` (case-insensitive). */
+/**
+ * Pick `n` values from `pool` that aren't in `exclude`, and no two the same.
+ * "The same" is equal `key`s: case-insensitive by default, and
+ * {@link readingKey} for kanji readings, so しょう is ショウ.
+ */
 function pickDistractors(
   pool: readonly string[],
   exclude: Iterable<string>,
   random: () => number,
+  key: (s: string) => string = (s) => s.toLowerCase(),
   n = DISTRACTORS,
 ): string[] | null {
-  const taken = new Set([...exclude].map((s) => s.toLowerCase()));
-  const candidates = [...new Set(pool)].filter(
-    (s) => !taken.has(s.toLowerCase()),
-  );
+  const taken = new Set([...exclude].map(key));
+  const candidates: string[] = [];
+  for (const s of new Set(pool)) {
+    if (taken.has(key(s))) continue;
+    taken.add(key(s));
+    candidates.push(s);
+  }
   if (candidates.length < n) return null;
   const out: string[] = [];
   while (out.length < n) {
@@ -199,20 +216,30 @@ export function placementQuestionFor(
       };
     }
     case 'KANJI': {
+      // The reading its lesson teaches, as the lessons write it (G.4.k).
       const meaning = item.meaning?.trim();
-      const reading = item.reading?.trim() ? readingLabel(item.reading) : '';
-      if (!meaning || !reading) return null;
+      const stored = item.reading;
+      const reading = namedKanjiReading(stored);
+      if (!meaning || !stored || !reading) return null;
       const ownReadings = [
         ...strings(item.data, 'on_readings'),
         ...strings(item.data, 'kun_readings'),
-      ].map(readingLabel);
-      const readingPool = isKatakana(reading)
-        ? pools.kanjiReadings.katakana
-        : pools.kanjiReadings.hiragana;
+      ];
+      // Only a KANJIDIC2 reading of this kanji is ever the right answer: a
+      // hand-edited row can't put an invented one into placement. A kanji with
+      // no on or kun readings in its data can't be checked, so it isn't asked
+      // either. Reviews still fall back to its stored reading; all 103 kanji
+      // have readings.
+      if (!ownReadings.includes(stored)) return null;
+      // A verb's choices are all verbs, anything else's never one (G.4.k).
+      const verb = isVerbKanji(item);
+      if (verb !== hasOkurigana(reading)) return null;
+      // None is another reading of this kanji, in either script (し for 子).
       const wrongReadings = pickDistractors(
-        readingPool,
+        verb ? pools.kanjiReadings.verbs : pools.kanjiReadings.others,
         [reading, ...ownReadings],
         random,
+        readingKey,
       );
       const wrongMeanings = pickDistractors(
         pools.kanjiMeanings,

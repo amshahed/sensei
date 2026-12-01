@@ -40,12 +40,19 @@ export type KanjiSupplement = {
   meanings: Record<string, string>;
   /** Verb kanji to the kun reading of the verb its lesson teaches (G.4.f). */
   words: Record<string, string>;
+  /**
+   * Taught kanji to the reading its lesson teaches, as KANJIDIC2 writes it
+   * (一: イチ, 食: た.べる), stored as `Item.reading` (G.4.k, G.4.l). Optional
+   * so a literal can leave it out; {@link loadKanjiSupplement} always fills it.
+   */
+  readings?: Record<string, string>;
 };
 
 /** No corrections: the ingest as it was before the supplement. */
 export const EMPTY_KANJI_SUPPLEMENT: KanjiSupplement = {
   meanings: {},
   words: {},
+  readings: {},
 };
 
 const DEFAULT_DATA_DIR = path.resolve(__dirname, '../../data/curriculum');
@@ -64,7 +71,11 @@ export function loadKanjiSupplement(
   const raw = JSON.parse(
     fs.readFileSync(path.join(dataDir, 'kanji-supplement.json'), 'utf-8'),
   ) as Partial<KanjiSupplement>;
-  return { meanings: raw.meanings ?? {}, words: raw.words ?? {} };
+  return {
+    meanings: raw.meanings ?? {},
+    words: raw.words ?? {},
+    readings: raw.readings ?? {},
+  };
 }
 
 export function loadGrammarSupplement(
