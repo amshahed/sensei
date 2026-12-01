@@ -2211,3 +2211,31 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 **Reading of I.4.d.b point 3.** "Nothing is recorded until a submit is decided" is read as course state, which its own list defines: no chapter mark, no lesson skips, no FSRS writes. The open attempt row isn't course state.
 
 **How to reverse:** revert the PR. Old code never reads `results` on an open attempt, and it overwrites `results` when it decides, so rows holding `pending` need no repair. Full plan in `ops/work/chapter-test-retry/tech.md`.
+
+## Brief: kanji-taught-reading
+
+### G.4.k A kanji's one shown reading is the one its lesson teaches, in placement and the outline (amends G.4.f point 2 for placement, G.4.g point 3, and I.4.b's kanji example) (decided by Project Manager, 2026-12-01)
+
+**Decision:**
+1. Wherever the app names a single reading for a kanji (the placement quiz's right answer, and the course outline's reading line), it is the reading the kanji's own lesson asks for in its checks, or failing that the one its Teach states. It must be one of the kanji's KANJIDIC2 readings.
+2. It is written in hiragana as the lessons write it, never in katakana and never with KANJIDIC2's `-` or `.` marks. 校 is こう, 一 is いち.
+3. A kanji taught inside a verb is named with the verb's ending in brackets: 食 た(べる). In placement it stays a bare kanji, and its four reading choices are all verbs written that way. Any other kanji's choices contain no verb.
+4. Placement never offers another reading of the same kanji as a wrong choice, compared across scripts (子 never offers し).
+5. **Unchanged:** typed readings in reviews, practice and chapter tests (every reading accepted, verb kanji per G.4.f), the recap card, kanji meanings, and placement's vocabulary and kana questions, length, order and first-miss rule. Placements already taken are not redone.
+
+**Why:**
+- 21 of the 41 live kanji were asked or shown with a reading the course never teaches. Examples: 一 二 三 asked as ひと ふた み where lesson `ch11-l04` teaches いち に さん, 本 as もと, and 食 as く(う). Placement keeps a kanji's other readings out of the choices, so the taught reading was never on offer.
+- Under the first-miss rule (I.4.f), an estimated 9 in 10 returning learners who know exactly what the course teaches meet such a question by chapter 15, and about 1 in 4 is stopped in chapter 8. That under-places the persona placement exists for.
+- The outline showed raw KANJIDIC2 strings (`ひと-`, `まな.ぶ`, `く.う`) to every learner.
+- Placement asked 食 bare, with く(う) as the answer. That was already against G.4.f's intent, and G.4.g point 3 had left placement out of scope.
+- The table and evidence are in `ops/work/kanji-taught-reading/brief.md`.
+
+**Rejected:**
+- **KANJIDIC2's first reading** (the old behaviour).
+- **Always the Chinese-derived reading.** It is wrong for 上 下 中 外 母 父.
+- **Several right answers in a multiple-choice question.**
+- **Katakana for Chinese-derived readings.** The lessons never use it, and it gives the answer away by script.
+- **Showing 食べる in placement.** Only たべる ends in べる, so the ending gives the answer away.
+- **Listing the verb as the outline item.** G.4.g kept the item's name as the bare kanji.
+
+**Reverse:** Restore the stored KANJIDIC2 first readings as the named reading, with a new entry. Placement attempts and outline responses hold no derived data to repair.
