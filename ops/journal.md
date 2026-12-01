@@ -138,3 +138,14 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - a screen with no column still types;
   - a watcher killed mid-sleep releases the lock at once.
 - The weakness that remains: the watcher reads the screen, so a future Claude UI change can break it again. That's why refusals now say what they saw.
+
+## 2026-12-01: chapter-test-outage merged (#115); chapter-test-retry started
+
+- Tester PASS on `9f31a81`, CI green, merged as `972555e`.
+  - All six promises were delivered. R1 to R6 ran against the PR and `main` side by side.
+  - The single `app.integration.spec.ts` edit merges cleanly with #107, and the merged suites pass 126 of 126.
+- Removed the clean, merged worktrees `chapter-test-outage`, `cto-test`, `cto-test-merge107` and `cto-main`, plus the local branch.
+- **T1 (free-tier loop), reproduced by the Tester:**
+  - A fake grader allows 15 calls a minute. 20 right paraphrases give 503 on every Retry, where `main` passes at 15 of 15.
+  - It wasn't a merge blocker, because `main`'s silent pass was worse.
+  - It breaks P3 on the free tier, which Alpha uses. The Lead opened `chapter-test-retry` with a right-sized brief and sent it to the Tech Lead, because the fix reverses I.4.d.c's rejected alternative.
