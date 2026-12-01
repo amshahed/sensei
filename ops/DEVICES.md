@@ -65,7 +65,8 @@ The server is set up: `turingMachine` (Debian 13, OMV), user `shahed`, LAN `192.
 - If the limit hasn't lifted, Claude just refuses again, which costs nothing, and the script retries every 15 minutes. If the message gives no time, it tries every 30 minutes.
 - It never types while Claude is working, over text already in the box, or into a menu. If a dialog hides the box, it sends one Escape and types only if the empty box comes back.
 - **Agents cut off by a limit die.** Their progress since the last commit, or since their last file in the work unit, may have to be redone.
-- **Check it:** `bash ops/bin/auto-resume.sh --once` (one read of the screen, no typing). The log is `~/.local/state/sensei/auto-resume.log`. The exact wording of the limit message isn't recorded anywhere yet, so check the log after the first real limit. If it says "no readable time", widen `STRICT_RE` in the script.
+- **Check it:** `bash ops/bin/auto-resume.sh --once` (one read of the screen, no typing). The log is `~/.local/state/sensei/auto-resume.log`. The real message (first seen 2026-11-28) is parsed correctly: "You've hit your 5-hour limit", then the reset time and zone, then "out of usage credits". A refusal now logs what it saw in the box.
+- **Known failure, fixed 2026-12-01:** Claude sometimes draws a second column (`  │ …`) on the same rows as the prompt. That made the empty box look full, and the session sat idle from 28 November to 1 December. The script now drops any right-hand column before reading the screen.
 - **Turn it off:** `tmux kill-window -t sensei:auto-resume`. The launcher brings it back on the next attach.
 
 **Machine-specific rules.** The shared `~/.claude/CLAUDE.md` (synced) ends with `@~/.claude/MACHINE.md`. Each machine keeps its own `MACHINE.md`, which is never synced. The server's holds the NAS hard rules (never touch the photo HDD, ask before installs, OMV owns `/etc`). The Mac's says it is the simulator machine.

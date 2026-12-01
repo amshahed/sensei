@@ -24,7 +24,11 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
 2. **Server unit `chapter-test-outage`** (I.4.d.b): a grader outage never decides a chapter test or skip-test.
    - A pass needs 80% of all questions graded right. A fail must hold even if every ungraded answer were right. Anything in between gives no result, and the attempt stays open for a resubmit.
    - On a pass, ungraded words get review schedules.
-   - **Brief done (G1)**, P1 to P6. **Tech Lead started** on `tech.md`.
+   - **Brief done (G1)**, P1 to P6. **`tech.md` done (G2, I.4.d.c)**: a pure `assessmentVerdict()`, and an undecided result returns the existing 503 before any write. No data change.
+   - **PR #115 open**, head `9f31a81`, CI green, `dev.md` written. **Tester started 2026-12-01.**
+   - Open design point for the Tech Lead, before Alpha (`dev.md` 3.2): on the free tier (15 calls a minute), a test with more than 15 paraphrased answers in the undecided band can't be decided within the hour. Gemini billing (Blocker 9) removes it.
+   - **Lead ruling:** it may edit the one `app.integration.spec.ts` test that pins the old pass (`dev.md` section 0). That's one test only, in a #107 file. The trial merge had 0 conflicts. Nothing else in that file.
+   - The Tech Lead's read-only count of past loophole passes on live was denied by the permission classifier. The founder decides; the plan doesn't need it (`tech.md` section 3).
    - It touches none of #107's files. The poor "no result" screen copy is out of scope, because it's in `apps/mobile`.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
@@ -39,7 +43,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 
 - The server `turingMachine` is the default: tmux session `sensei`, with Remote Control under the name "sensei". The Mac is needed for the simulator, the Alpha run and Testers that need on-screen proof. See `ops/DEVICES.md`.
 - Move with `bash ops/bin/handoff.sh` (leaving) and `bash ops/bin/setup-device.sh` (arriving). Secrets, transcripts and drafts travel through the private store with `state.mjs`.
-- **Auto-resume:** tmux window `sensei:auto-resume` types a resume prompt when a usage limit lifts. After one, check that any cut-off agent was restarted.
+- **Auto-resume:** tmux window `sensei:auto-resume` types a resume prompt when a usage limit lifts. It failed on 2026-11-28 (a side column made the box look full; idle for 3 days) and was fixed on 2026-12-01 (journal). After a limit, check its log and that any cut-off agent was restarted.
 
 ## In flight
 

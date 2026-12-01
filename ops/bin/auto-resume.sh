@@ -45,20 +45,37 @@ log() {
   printf '%s %s\n' "$(date '+%F %T %Z')" "$*" >>"$LOG"
 }
 
+# sleep without the lock's file handle. A sleep that inherits fd 9 outlives a killed watcher
+# and holds the lock, so the restarted one refuses to run until that sleep ends.
+nap() { sleep "$1" 9>&-; }
+
+# Like log, but a message repeated within an hour is written only once.
+LAST_NOTE="" LAST_NOTE_AT=0
+note() {
+  local now
+  now="$(date +%s)"
+  if [ "$*" != "$LAST_NOTE" ] || [ $((now - LAST_NOTE_AT)) -ge 3600 ]; then
+    log "$*"
+    LAST_NOTE="$*" LAST_NOTE_AT="$now"
+  fi
+}
+
 # The pane running Claude in the session, or nothing.
 find_pane() {
   tmux list-panes -s -t "$SESSION" -F '#{pane_id} #{pane_current_command}' 2>/dev/null |
     awk '$2 == "claude" { print $1; exit }'
 }
 
-# The visible screen: wrapped lines joined, no-break spaces made plain, trailing blanks and
-# empty lines dropped.
+# The visible screen: wrapped lines joined, no-break spaces made plain, any right-hand column
+# dropped, trailing blanks and empty lines dropped. Claude sometimes draws a second column
+# ("  │ <text>") on the same rows as its prompt; left in, it made the empty box look full
+# (2026-11-28: three days without a resume).
 NBSP="$(printf '\302\240')"  # Claude's prompt is ❯ plus a no-break space
 capture() {
   local screen
   screen="$(tmux capture-pane -p -J -t "$1" 2>/dev/null)"
   screen="${screen//"$NBSP"/ }"
-  sed -e 's/[[:space:]]*$//' <<<"$screen" | grep -v '^$'
+  sed -E -e 's/ {2,}│.*$//' -e 's/[[:space:]]*$//' <<<"$screen" | grep -v '^$'
 }
 
 is_rule() { [[ "$1" =~ ^(─|━){10,}$ ]]; }
@@ -140,20 +157,20 @@ send_resume() {
   screen="$(capture "$pane")"
   split_screen "$screen"
   if [ "$HAS_BOX" = 0 ]; then
-    log "no input box on screen (a dialog?); sending one Escape"
+    note "no input box on screen (a dialog?); sending one Escape"
     tmux send-keys -t "$pane" Escape
-    sleep 3
+    nap 3
     screen="$(capture "$pane")"
     split_screen "$screen"
     if [ "$HAS_BOX" = 0 ]; then
-      log "still no input box; not typing. Screen bottom: $(tail -n 6 <<<"$screen" | tr '\n' '|')"
+      note "still no input box; not typing. Screen bottom: $(tail -n 6 <<<"$screen" | tr '\n' '|')"
       return 1
     fi
   fi
-  if busy "$screen"; then log "Claude is working again; not typing"; return 1; fi
-  if [ -n "$BOX" ]; then log "input box isn't empty; not typing over it"; return 1; fi
+  if busy "$screen"; then note "Claude is working again; not typing"; return 1; fi
+  if [ -n "$BOX" ]; then note "input box isn't empty ('${BOX:0:60}'); not typing over it"; return 1; fi
   tmux send-keys -t "$pane" -l "$RESUME_MSG"
-  sleep 1
+  nap 1
   tmux send-keys -t "$pane" Enter
   log "typed the resume prompt"
 }
@@ -192,7 +209,7 @@ watch_loop() {
     if [ -z "$pane" ]; then
       [ "$no_pane_logged" = 1 ] || log "no pane running claude; waiting"
       no_pane_logged=1
-      sleep "$POLL"
+      nap "$POLL"
       continue
     fi
     no_pane_logged=0
@@ -201,7 +218,7 @@ watch_loop() {
     if busy "$screen"; then
       if [ -n "$seen_line" ]; then log "Claude is working; limit cleared"; fi
       seen_line="" target=""
-      sleep "$POLL"
+      nap "$POLL"
       continue
     fi
 
@@ -213,7 +230,7 @@ watch_loop() {
     if [ -z "$line" ]; then
       if [ -n "$seen_line" ]; then log "limit message gone"; fi
       seen_line="" target=""
-      sleep "$POLL"
+      nap "$POLL"
       continue
     fi
 
@@ -232,19 +249,19 @@ watch_loop() {
     if [ -n "$target" ]; then
       if [ "$now" -lt $((target + GRACE)) ]; then
         wait_for=$((target + GRACE - now))
-        sleep $((wait_for < POLL ? wait_for : POLL))
+        nap $((wait_for < POLL ? wait_for : POLL))
         continue
       fi
-      [ $((now - last_sent)) -ge "$RETRY" ] || { sleep "$POLL"; continue; }
+      [ $((now - last_sent)) -ge "$RETRY" ] || { nap "$POLL"; continue; }
     else
-      [ $((now - last_sent)) -ge "$RETRY_UNKNOWN" ] || { sleep "$POLL"; continue; }
+      [ $((now - last_sent)) -ge "$RETRY_UNKNOWN" ] || { nap "$POLL"; continue; }
     fi
 
     if send_resume "$pane"; then
       last_sent="$(date +%s)"
-      sleep "$POLL"
+      nap "$POLL"
     else
-      sleep 300  # couldn't type safely; look again in five minutes
+      nap 300  # couldn't type safely; look again in five minutes
     fi
   done
 }
