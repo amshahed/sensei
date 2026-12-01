@@ -78,13 +78,16 @@ function asPendingGrade(entry: unknown): PendingGrade | null {
   return { itemId, prompt, expected, answer, correct, rating };
 }
 
+/** The FSRS grades, Again to Easy (never Manual). */
+const GRADES: readonly number[] = [
+  Rating.Again,
+  Rating.Hard,
+  Rating.Good,
+  Rating.Easy,
+];
+
 function isGrade(value: unknown): value is Grade {
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= Rating.Again &&
-    value <= Rating.Easy
-  );
+  return typeof value === 'number' && GRADES.includes(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

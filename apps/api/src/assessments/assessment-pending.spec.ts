@@ -72,7 +72,8 @@ describe('kept grader verdicts on an open attempt (I.4.d.d)', () => {
     });
 
     it('drops an entry missing a field', () => {
-      const { rating: _rating, ...noRating } = grade({ itemId: 'm2' });
+      const noRating: Record<string, unknown> = grade({ itemId: 'm2' });
+      delete noRating.rating;
       const kept = readPending(json({ pending: [noRating, grade()] }));
       expect([...kept.keys()]).toEqual(['m1']);
     });
@@ -108,9 +109,7 @@ describe('kept grader verdicts on an open attempt (I.4.d.d)', () => {
     const question = { prompt: grade().prompt, expected: grade().expected };
 
     it('reuses the verdict on exactly the same question and answer', () => {
-      expect(keptVerdict(kept, 'm1', question, 'own words 1')).toEqual(
-        grade(),
-      );
+      expect(keptVerdict(kept, 'm1', question, 'own words 1')).toEqual(grade());
     });
 
     it('not for a changed answer', () => {
