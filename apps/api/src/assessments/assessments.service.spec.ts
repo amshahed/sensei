@@ -1264,6 +1264,39 @@ describe('AssessmentsService', () => {
           expect(gradeOpen).toHaveBeenCalledTimes(30);
         });
 
+        it('C10: on 5 calls a minute, each save carries the earlier kept verdicts forward, so every Retry gets closer', async () => {
+          const row = openRow();
+          const sent = bodyOf(own);
+          const perMinute = () => {
+            quota = 5;
+          };
+
+          perMinute();
+          await undecided(sent);
+          expect(pendingOn(row)).toHaveLength(5);
+          const first = pendingOn(row).map((g) => g.itemId);
+
+          perMinute();
+          await undecided(sent);
+          // The first 5, reused, plus 5 new: nothing is asked twice.
+          expect(pendingOn(row)).toHaveLength(10);
+          expect(pendingOn(row).map((g) => g.itemId)).toEqual(
+            expect.arrayContaining(first),
+          );
+
+          perMinute();
+          await undecided(sent);
+          expect(pendingOn(row)).toHaveLength(15);
+          expectNoOutcome();
+
+          perMinute();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+          // Each submit asks only about what is still unjudged: 20, 15, 10, 5.
+          expect(gradeOpen).toHaveBeenCalledTimes(20 + 15 + 10 + 5);
+          expect(claims()).toHaveLength(1);
+        });
+
         it('C5: a changed answer is asked about again, and no other kept one is', async () => {
           const row = openRow();
           await undecided(bodyOf(own));
