@@ -226,7 +226,10 @@ export function placementQuestionFor(
         ...strings(item.data, 'kun_readings'),
       ];
       // Only a KANJIDIC2 reading of this kanji is ever the right answer: a
-      // hand-edited row can't put an invented one into placement.
+      // hand-edited row can't put an invented one into placement. A kanji with
+      // no on or kun readings in its data can't be checked, so it isn't asked
+      // either. Reviews still fall back to its stored reading; all 103 kanji
+      // have readings.
       if (!ownReadings.includes(stored)) return null;
       // A verb's choices are all verbs, anything else's never one (G.4.k).
       const verb = isVerbKanji(item);

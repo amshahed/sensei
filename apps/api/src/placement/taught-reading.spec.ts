@@ -138,16 +138,23 @@ const ownReadings = (item: PlacementItem) => [
   ...dataStrings(item.data, 'kun_readings'),
 ];
 
-/** The reading part of 200 placement questions for a kanji, one per seed. */
-function readingParts(char: string) {
-  const item = byChar.get(char)!;
-  return Array.from({ length: 200 }, (_, seed) => {
-    const q = placementQuestionFor(item, 'c', pools, mulberry32(seed + 1));
-    expect(q).not.toBeNull();
-    return q!.parts[0];
-  });
-}
-const parts = new Map(taught.map((c) => [c, readingParts(c)]));
+/** 200 placement questions for a kanji, one per seed (null: not asked). */
+const DRAWS = 200;
+const questions = new Map(
+  taught.map((c) => [
+    c,
+    Array.from({ length: DRAWS }, (_, seed) =>
+      placementQuestionFor(byChar.get(c)!, 'c', pools, mulberry32(seed + 1)),
+    ),
+  ]),
+);
+/** The reading part of each question that was asked. */
+const parts = new Map(
+  [...questions].map(([c, qs]) => [
+    c,
+    qs.flatMap((q) => (q ? [q.parts[0]] : [])),
+  ]),
+);
 
 describe('the data: one taught reading per taught kanji (G.4.l)', () => {
   it('the fixture is the 103 N5 kanji, and the taught ones are its 41', () => {
@@ -191,6 +198,9 @@ describe('P1: placement asks for the taught reading, in hiragana', () => {
   });
 
   it('every draw asks it, with the taught reading as the answer and every choice in hiragana', () => {
+    for (const [c, qs] of questions) {
+      expect([c, qs.filter((q) => q === null).length]).toEqual([c, 0]);
+    }
     for (const [c, draws] of parts) {
       for (const part of draws) {
         expect([c, part.answer]).toEqual([c, TAUGHT[c]]);
@@ -202,7 +212,9 @@ describe('P1: placement asks for the taught reading, in hiragana', () => {
   });
 
   it('asks 校, as こう', () => {
-    expect(parts.get('校')!.every((p) => p.answer === 'こう')).toBe(true);
+    expect(parts.get('校')!.map((p) => p.answer)).toEqual(
+      Array<string>(DRAWS).fill('こう'),
+    );
   });
 });
 
