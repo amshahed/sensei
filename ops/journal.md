@@ -111,3 +111,30 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - `tech.md` 4.1 is wrong about P8 for lesson 120 (`test.md` F8). It comes back right and scored after about 12 s, on `main` and on the PR. The plan is left as written; `test.md` is the record.
 - Findings went to the PM backlog (checkpoint). The skip-test outage loophole (F1) is the important one.
 - Cleaned up: the Developer's worktree and the Tester's two worktrees (all clean, commits on `main`), plus the local branch.
+
+## 2026-11-28: chapter-test-outage, Lead ruling on a #107 file
+
+- The fix turns `app.integration.spec.ts` "a chapter test marks each result scored, so an ungraded one is not a miss (P5)" red, because it pinned the loophole (1 right plus 1 ungraded passes 1/1). The plan missed it.
+- **Ruling:** the Developer edits that one test in this PR. The kana is answered wrong, and the test expects `passed: false, 0/1`.
+  - #107 doesn't change the test's body, and a trial merge had 0 conflicts.
+  - CI runs each PR's merge ref, so whichever merges second is still checked in combination.
+  - Rejected: waiting for #107 (it stalls on the founder), and skipping the test (never).
+  - Only this test is allowed. `exact-meaning-grading` F2 waits for #107.
+
+## 2026-12-01: auto-resume failed for three days, fixed
+
+- The 5-hour limit hit at 03:57 on 2026-11-28.
+  - The watcher parsed the real message correctly ("resets 7:20am (Europe/London)", plus "out of usage credits").
+  - From 07:22 it refused every 5 minutes with "input box isn't empty", 890 times. Nothing resumed until the founder typed "continue" on 2026-12-01.
+  - The chapter-test-outage Developer had finished before the limit: PR #115 was already open.
+- **Cause:** Claude's screen had a second column (`  │ <text>`) on the same rows as the prompt. The empty box read as `❯ … │ <panel text>`, which counts as non-empty, and by design the script never types over text.
+- **Fixes in `ops/bin/auto-resume.sh`:**
+  - `capture()` drops any right-hand column (two or more spaces, then `│`).
+  - Repeated refusals are logged once an hour, with what the box held.
+  - Sleeps close the lock's file handle. Otherwise an orphaned `sleep` from a killed watcher holds the lock for up to 5 minutes, and the restart refuses ("already running"). Found while restarting the live watcher.
+- **Tested on the fake pane:**
+  - a replay of the real screen, with a side column on the limit row and the box row, now types;
+  - real text in the box is still refused;
+  - a screen with no column still types;
+  - a watcher killed mid-sleep releases the lock at once.
+- The weakness that remains: the watcher reads the screen, so a future Claude UI change can break it again. That's why refusals now say what they saw.
