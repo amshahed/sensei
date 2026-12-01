@@ -15,6 +15,7 @@ import { MasteryService } from '../mastery/mastery.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RecallGraderService } from '../recall/recall-grader.service';
 import { WritingEvalService } from '../writing-eval/writing-eval.service';
+import type { PendingResults } from './assessment-pending';
 import {
   ASSESSMENT_RANDOM,
   ASSESSMENT_SAMPLE_SIZE,
@@ -295,7 +296,10 @@ describe('AssessmentsService', () => {
         skippedLessonIds: [],
       },
     };
-    /** An undecided submit records nothing at all (I.4.d.b point 3). */
+    /**
+     * An undecided submit records nothing at all (I.4.d.b point 3), and with
+     * no grader verdict to keep it doesn't even save one (I.4.d.d).
+     */
     const expectNothingWritten = () => {
       expect(attemptUpdateMany).not.toHaveBeenCalled();
       expect(markUpsert).not.toHaveBeenCalled();
@@ -838,6 +842,56 @@ describe('AssessmentsService', () => {
             { itemId: string; correct: boolean },
           ][]
         ).map(([a]) => [a.itemId, a.correct]);
+      /**
+       * Makes `row` the attempt row (I.4.d.d): a guarded `updateMany` merges
+       * its data into it, and `findUnique` reads it back. So a pending save
+       * reaches the next submit, and a claim makes the next one replay.
+       */
+      const trackRow = (row: Record<string, unknown>) => {
+        attemptFindUnique.mockImplementation(() => Promise.resolve({ ...row }));
+        attemptUpdateMany.mockImplementation(
+          ({
+            where,
+            data,
+          }: {
+            where: { status?: string };
+            data: Record<string, unknown>;
+          }) => {
+            if (where.status !== undefined && row.status !== where.status) {
+              return Promise.resolve({ count: 0 });
+            }
+            Object.assign(row, data);
+            return Promise.resolve({ count: 1 });
+          },
+        );
+        return row;
+      };
+      /** The kept verdicts on a tracked row. */
+      const pendingOn = (row: Record<string, unknown>) =>
+        (row.results as PendingResults).pending;
+      /** The `attemptUpdateMany` calls that decide the attempt. */
+      const claims = () =>
+        (
+          attemptUpdateMany.mock.calls as [
+            { data: { status?: string; results: object } },
+          ][]
+        )
+          .map(([a]) => a)
+          .filter((a) => 'status' in a.data);
+      /**
+       * No course outcome (I.4.d.b point 3): no claim, mark, relocation,
+       * lesson skips, FSRS writes, seeding or streak. A pending save may have
+       * been written (I.4.d.d).
+       */
+      const expectNoOutcome = () => {
+        expect(claims()).toEqual([]);
+        expect(markUpsert).not.toHaveBeenCalled();
+        expect(userUpdateMany).not.toHaveBeenCalled();
+        expect(skipCreateMany).not.toHaveBeenCalled();
+        expect(recordCheckResult).not.toHaveBeenCalled();
+        expect(seedInferred).not.toHaveBeenCalled();
+        expect(streakRecord).not.toHaveBeenCalled();
+      };
 
       beforeEach(() => {
         graderUp = false;
@@ -964,8 +1018,9 @@ describe('AssessmentsService', () => {
         },
       );
 
-      it('the same answers submitted again once grading works get a result, from a fresh grading of every answer', async () => {
+      it("the same answers submitted again once grading works get a result, and the paraphrase the grader already judged isn't asked again (I.4.d.d)", async () => {
         setUp('SKIP');
+        const row = trackRow(attempt({ itemIds: ids(1, 20) }));
         // 11 listed + 1 paraphrase the AI judges right, 4 wrong, 4 ungraded.
         const sent = body(12, 4, 4);
         sent.answers[11].answer = PARAPHRASE;
@@ -974,15 +1029,20 @@ describe('AssessmentsService', () => {
           service.submit('u1', 'att-1', sent),
         ).rejects.toBeInstanceOf(ServiceUnavailableException);
         expect(gradeOpen).toHaveBeenCalledTimes(5);
-        expectNothingWritten();
+        expectNoOutcome();
+        // One write: the paraphrase's verdict, kept on the open attempt.
+        expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+        expect(pendingOn(row).map((g) => g.itemId)).toEqual(['m12']);
 
-        graderUp = true; // the attempt is still IN_PROGRESS (the mock is unchanged)
+        graderUp = true; // the attempt is still IN_PROGRESS
         const res = await service.submit('u1', 'att-1', sent);
         expect(res).toMatchObject({ passed: true, correct: 16, total: 20 });
         expect(res.results.every((r) => r.scored)).toBe(true);
-        // The paraphrase is graded again: nothing is kept from the first submit.
-        expect(gradeOpen).toHaveBeenCalledTimes(10);
-        expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+        // Only the 4 ungraded answers are asked again, not the paraphrase.
+        expect(gradeOpen).toHaveBeenCalledTimes(9);
+        // The pending save, then the claim.
+        expect(attemptUpdateMany).toHaveBeenCalledTimes(2);
+        expect(claims()).toHaveLength(1);
         expect(markUpsert).toHaveBeenCalledTimes(1);
       });
 
@@ -1034,6 +1094,361 @@ describe('AssessmentsService', () => {
           await service.submit('u1', 'att-1', body(15, 5, 0)),
         ).toMatchObject({ passed: false, correct: 15, total: 20 });
         expect(gradeOpen).not.toHaveBeenCalled();
+      });
+
+      describe('on the free tier, a retry keeps the verdicts already reached (I.4.d.d)', () => {
+        const QUOTA = 15;
+        let quota: number;
+        /** A minute passes: the free tier's per-minute quota is back. */
+        const minutePasses = () => {
+          quota = QUOTA;
+        };
+        /** m<n> in the learner's own words: not "sense <n>", so it goes to the grader. */
+        const own = (n: number) => `own words ${n}`;
+        /** Answers to m1–m20, `answer(n)` for m<n>. */
+        const bodyOf = (answer: (n: number) => string) =>
+          answers(
+            Object.fromEntries(
+              sampled.map((_, i) => [`m${i + 1}`, answer(i + 1)]),
+            ),
+          );
+        /** The answers the grader was asked about, in call order. */
+        const asked = () =>
+          (gradeOpen.mock.calls as [{ answer: string }][]).map(
+            ([a]) => a.answer,
+          );
+        /** The item IDs with no kept verdict on the row. */
+        const notKept = (row: Record<string, unknown>) => {
+          const kept = new Set(pendingOn(row).map((g) => g.itemId));
+          return ids(1, 20).filter((id) => !kept.has(id));
+        };
+        const num = (itemId: string) => Number(itemId.slice(1));
+        const ratings = () =>
+          (recordCheckResult.mock.calls as [{ rating?: number }][]).map(
+            ([a]) => a.rating,
+          );
+        const undecided = (sent: ReturnType<typeof bodyOf>) =>
+          expect(service.submit('u1', 'att-1', sent)).rejects.toBeInstanceOf(
+            ServiceUnavailableException,
+          );
+        /** A fresh open attempt over m1–m20, tracked. */
+        const openRow = (kind = 'SKIP') => {
+          setUp(kind);
+          return trackRow(attempt({ kind, itemIds: ids(1, 20) }));
+        };
+
+        beforeEach(() => {
+          minutePasses();
+          // The free tier: `quota` calls a minute are answered. A call past
+          // it is rate-limited and falls back to an exact match, which
+          // misses: ungraded. A granted call judges an answer starting
+          // "nope" wrong, and anything else right, as Easy.
+          gradeOpen.mockImplementation(({ answer }: { answer: string }) => {
+            if (quota === 0) {
+              return Promise.resolve(
+                aiGrade(false, { gradedBy: 'fallback', rating: 'Again' }),
+              );
+            }
+            quota -= 1;
+            return Promise.resolve(
+              answer.startsWith('nope')
+                ? aiGrade(false)
+                : aiGrade(true, { rating: 'Easy' }),
+            );
+          });
+        });
+
+        it.each(['SKIP', 'EXIT'])(
+          'C1 %s: 20 paraphrases on 15 calls a minute give no result, then a pass a minute later that asks only about the 5 left',
+          async (kind) => {
+            const row = openRow(kind);
+            const sent = bodyOf(own);
+
+            await undecided(sent);
+            expect(gradeOpen).toHaveBeenCalledTimes(20);
+            expectNoOutcome();
+            // One save: exactly the 15 verdicts reached, with the AI's rating.
+            expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+            expect(pendingOn(row)).toHaveLength(15);
+            for (const g of pendingOn(row)) {
+              expect(g).toEqual({
+                itemId: g.itemId,
+                prompt: `What does 「〜${g.itemId}」 mean?`,
+                expected: `sense ${num(g.itemId)}`,
+                answer: own(num(g.itemId)),
+                correct: true,
+                rating: Rating.Easy,
+              });
+            }
+            const left = notKept(row);
+            expect(left).toHaveLength(5);
+
+            minutePasses();
+            const res = await service.submit('u1', 'att-1', sent);
+            expect(res).toMatchObject({
+              kind,
+              passed: true,
+              correct: 20,
+              total: 20,
+            });
+            expect(res.results.every((r) => r.scored && r.correct)).toBe(true);
+            // +5 calls, exactly for the 5 the save didn't hold.
+            expect(asked().slice(20).sort()).toEqual(
+              left.map((id) => own(num(id))).sort(),
+            );
+            // One claim, storing the normal result with no pending key.
+            expect(claims()).toHaveLength(1);
+            expect(claims()[0].data.results).not.toHaveProperty('pending');
+            expect(row.status).toBe('PASSED');
+            expect(markUpsert).toHaveBeenCalledTimes(1);
+            // FSRS gets the AI's ratings, the kept ones included.
+            expect(ratings()).toEqual(Array(20).fill(Rating.Easy));
+
+            // A replay asks nothing.
+            await service.submit('u1', 'att-1', sent);
+            expect(gradeOpen).toHaveBeenCalledTimes(25);
+          },
+        );
+
+        it("C2 (T1's N = 16): 16 paraphrases and 4 blanks give no result, then 16 of 20 with one more call", async () => {
+          const row = openRow();
+          const sent = bodyOf((n) => (n <= 16 ? own(n) : ''));
+
+          await undecided(sent);
+          expect(gradeOpen).toHaveBeenCalledTimes(16);
+          expect(pendingOn(row)).toHaveLength(15);
+          expectNoOutcome();
+
+          minutePasses();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: true, correct: 16, total: 20 });
+          expect(gradeOpen).toHaveBeenCalledTimes(17);
+          expect(markUpsert).toHaveBeenCalledTimes(1);
+        });
+
+        it('C3: 15 right paraphrases and 5 the AI calls wrong give no result, then "Not this time" at 15 of 20, with no penalty', async () => {
+          const row = openRow();
+          const sent = bodyOf((n) => (n <= 15 ? own(n) : `nope ${n}`));
+
+          await undecided(sent);
+          expect(gradeOpen).toHaveBeenCalledTimes(20);
+          expect(pendingOn(row)).toHaveLength(15);
+          expectNoOutcome();
+
+          minutePasses();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: false, correct: 15, total: 20 });
+          expect(gradeOpen).toHaveBeenCalledTimes(25);
+          expect(row.status).toBe('FAILED');
+          expect(markUpsert).not.toHaveBeenCalled();
+          // A failed skip-test: only the right answers are written.
+          expect(written()).toEqual(ids(1, 15).map((id) => [id, true]));
+        });
+
+        it('C4: a Retry at once, with no quota left, asks only about the 5 left, saves nothing and decides nothing', async () => {
+          const row = openRow();
+          const sent = bodyOf(own);
+
+          await undecided(sent);
+          const saved = structuredClone(pendingOn(row));
+
+          await undecided(sent);
+          expect(gradeOpen).toHaveBeenCalledTimes(25);
+          expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+          expect(pendingOn(row)).toEqual(saved);
+          expectNoOutcome();
+
+          minutePasses();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+          expect(gradeOpen).toHaveBeenCalledTimes(30);
+        });
+
+        it('C10: on 5 calls a minute, each save carries the earlier kept verdicts forward, so every Retry gets closer', async () => {
+          const row = openRow();
+          const sent = bodyOf(own);
+          const perMinute = () => {
+            quota = 5;
+          };
+
+          perMinute();
+          await undecided(sent);
+          expect(pendingOn(row)).toHaveLength(5);
+          const first = pendingOn(row).map((g) => g.itemId);
+
+          perMinute();
+          await undecided(sent);
+          // The first 5, reused, plus 5 new: nothing is asked twice.
+          expect(pendingOn(row)).toHaveLength(10);
+          expect(pendingOn(row).map((g) => g.itemId)).toEqual(
+            expect.arrayContaining(first),
+          );
+
+          perMinute();
+          await undecided(sent);
+          expect(pendingOn(row)).toHaveLength(15);
+          expectNoOutcome();
+
+          perMinute();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+          // Each submit asks only about what is still unjudged: 20, 15, 10, 5.
+          expect(gradeOpen).toHaveBeenCalledTimes(20 + 15 + 10 + 5);
+          expect(claims()).toHaveLength(1);
+        });
+
+        it('C5: a changed answer is asked about again, and no other kept one is', async () => {
+          const row = openRow();
+          await undecided(bodyOf(own));
+          const left = notKept(row);
+          const changed = num(pendingOn(row)[0].itemId);
+
+          minutePasses();
+          const res = await service.submit(
+            'u1',
+            'att-1',
+            bodyOf((n) => (n === changed ? `in other words ${n}` : own(n))),
+          );
+          expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+          expect(asked().slice(20).sort()).toEqual(
+            [
+              `in other words ${changed}`,
+              ...left.map((id) => own(num(id))),
+            ].sort(),
+          );
+        });
+
+        it.each([
+          ['expected answer', { meaning: 'sense 1; first sense' }],
+          ['prompt', { display: '〜M1' }],
+        ])(
+          'C6: a question whose %s changed is asked about again, and no other kept one is',
+          async (_, change) => {
+            const row = openRow();
+            const sent = bodyOf(own);
+            await undecided(sent);
+            const left = notKept(row);
+            expect(left).not.toContain('m1');
+
+            itemFindMany.mockResolvedValue(
+              sampled.map((i) => (i.id === 'm1' ? { ...i, ...change } : i)),
+            );
+            minutePasses();
+            const res = await service.submit('u1', 'att-1', sent);
+            expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+            expect(asked().slice(20).sort()).toEqual(
+              [own(1), ...left.map((id) => own(num(id)))].sort(),
+            );
+          },
+        );
+
+        it('C7: a kept item that vanished counts neither way, and its kept verdict is ignored', async () => {
+          const row = openRow();
+          const sent = bodyOf(own);
+          await undecided(sent);
+          expect(notKept(row)).not.toContain('m1');
+
+          setUp('SKIP', ['m1']);
+          trackRow(row);
+          minutePasses();
+          const res = await service.submit('u1', 'att-1', sent);
+          expect(res).toMatchObject({ passed: true, correct: 19, total: 19 });
+          expect(res.results.find((r) => r.itemId === 'm1')).toMatchObject({
+            prompt: '',
+            correct: false,
+            scored: false,
+          });
+          expect(gradeOpen).toHaveBeenCalledTimes(25);
+          expect(written().map(([id]) => id)).not.toContain('m1');
+        });
+
+        it.each([
+          ['a string', 'x'],
+          ['pending that is not a list', { pending: 'x' }],
+          [
+            'a kept verdict with a bad rating',
+            {
+              pending: [
+                {
+                  itemId: 'm1',
+                  prompt: 'What does 「〜m1」 mean?',
+                  expected: 'sense 1',
+                  answer: 'own words 1',
+                  correct: false,
+                  rating: 9,
+                },
+              ],
+            },
+          ],
+        ])(
+          'C8: with %s on the open attempt, every answer is graded as today',
+          async (_, results) => {
+            setUp('SKIP');
+            trackRow(attempt({ itemIds: ids(1, 20), results }));
+            quota = 20;
+            const res = await service.submit('u1', 'att-1', bodyOf(own));
+            expect(gradeOpen).toHaveBeenCalledTimes(20);
+            expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+          },
+        );
+
+        describe('C9: the save', () => {
+          // 15 judged, 1 rate-limited, 4 blank.
+          const sent = bodyOf((n) => (n <= 16 ? own(n) : ''));
+
+          it('is guarded on IN_PROGRESS and writes only the grader verdicts', async () => {
+            setUp('SKIP');
+            await undecided(sent);
+            expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+            const [[save]] = attemptUpdateMany.mock.calls as [
+              [{ where: unknown; data: { results: PendingResults } }],
+            ];
+            expect(save.where).toEqual({ id: 'att-1', status: 'IN_PROGRESS' });
+            expect(Object.keys(save.data)).toEqual(['results']);
+            expect(Object.keys(save.data.results)).toEqual(['pending']);
+            const { pending } = save.data.results;
+            expect(pending).toHaveLength(15);
+            expect(pending).toEqual(
+              pending.map((g) => ({
+                itemId: g.itemId,
+                prompt: `What does 「〜${g.itemId}」 mean?`,
+                expected: `sense ${num(g.itemId)}`,
+                answer: own(num(g.itemId)),
+                correct: true,
+                rating: Rating.Easy,
+              })),
+            );
+            expectNoOutcome();
+          });
+
+          it('still gives the usual 503 when a concurrent submit decided the attempt meanwhile (count 0)', async () => {
+            setUp('SKIP');
+            attemptUpdateMany.mockResolvedValue({ count: 0 });
+            await undecided(sent);
+            expect(attemptUpdateMany).toHaveBeenCalledTimes(1);
+            expectNoOutcome();
+          });
+
+          it('still gives the usual 503 when it fails, and logs the failure without any answer', async () => {
+            setUp('SKIP');
+            attemptUpdateMany.mockRejectedValue(
+              new Error(`db blip on ${own(1)}`),
+            );
+            const error = jest
+              .spyOn(Logger.prototype, 'error')
+              .mockImplementation(() => undefined);
+            try {
+              await undecided(sent);
+              expect(error).toHaveBeenCalledWith(
+                'ASSESSMENT_PENDING_SAVE_FAILED attempt=att-1 error=Error',
+              );
+              expect(JSON.stringify(error.mock.calls)).not.toMatch(/own words/);
+              expectNoOutcome();
+            } finally {
+              error.mockRestore();
+            }
+          });
+        });
       });
     });
   });

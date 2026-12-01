@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { Rating } from 'ts-fsrs';
 import { GradingService } from '../grading/grading.service';
 import { WritingEvalService } from '../writing-eval/writing-eval.service';
-import { RecallGraderService } from './recall-grader.service';
+import { asksGrader, RecallGraderService } from './recall-grader.service';
 import { recallQuestionFor, type RecallQuestion } from './recall-question';
 
 const q = (over: Partial<RecallQuestion>): RecallQuestion => ({
@@ -179,6 +179,42 @@ describe('RecallGraderService', () => {
         exemplar: 'hello; good day; good afternoon',
       });
     });
+  });
+});
+
+describe('asksGrader: which answers go to the AI grader (G.4.h, I.4.d.d)', () => {
+  const konnichiwa = recallQuestionFor({
+    type: 'VOCAB',
+    display: 'こんにちは',
+    reading: 'こんにちは',
+    meaning: 'hello; good day; good afternoon',
+    data: {},
+  })!;
+  const xy = q({ check: 'meaning', expected: 'x; y', accepted: ['x; y'] });
+
+  it.each(['', '   '])('not a blank meaning answer (%j)', (answer) => {
+    expect(asksGrader(konnichiwa, answer)).toBe(false);
+  });
+
+  it.each(['romaji', 'reading'] as const)(
+    'not a %s answer, which is checked locally',
+    (check) => {
+      expect(asksGrader(q({ check, accepted: ['x'] }), 'something')).toBe(
+        false,
+      );
+    },
+  );
+
+  it('not a listed meaning', () => {
+    expect(asksGrader(konnichiwa, 'hello')).toBe(false);
+  });
+
+  it('a paraphrase', () => {
+    expect(asksGrader(konnichiwa, 'hi')).toBe(true);
+  });
+
+  it('the whole stored string of a multi-sense meaning, which is not one of its listed meanings', () => {
+    expect(asksGrader(xy, 'x; y')).toBe(true);
   });
 });
 

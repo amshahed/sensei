@@ -22,13 +22,22 @@ import { mapLimit } from '../common/map-limit';
 import { CurriculumService } from '../curriculum/curriculum.service';
 import { MasteryService } from '../mastery/mastery.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { RecallGraderService } from '../recall/recall-grader.service';
+import {
+  asksGrader,
+  RecallGraderService,
+} from '../recall/recall-grader.service';
 import { StreakService } from '../streak/streak.service';
 import { mayInferMastery } from '../recall/learner-surface';
 import {
   type RecallQuestion,
   recallQuestionFor,
 } from '../recall/recall-question';
+import {
+  keptVerdict,
+  type PendingGrade,
+  type PendingResults,
+  readPending,
+} from './assessment-pending';
 import { sampleAcrossGroups } from './assessment-sample';
 import { assessmentVerdict } from './assessment-verdict';
 
@@ -64,6 +73,14 @@ type GradedResult = AssessmentItemResultDto & {
    * Internal only, never stored or sent.
    */
   asked: boolean;
+  /**
+   * A scored verdict from the grader on an answer that went to it, in this
+   * submit or an earlier one: kept on the open attempt if the test is
+   * undecided (I.4.d.d). Internal only, never stored or sent.
+   */
+  keep: boolean;
+  /** Reused from an earlier undecided submit (I.4.d.d). Internal only. */
+  reused: boolean;
 };
 
 /** One stored answer. Attempts submitted before B.2.g carry no `scored`. */
@@ -71,7 +88,11 @@ type StoredItem = Omit<AssessmentItemResultDto, 'scored'> & {
   scored?: boolean;
 };
 
-/** What `AssessmentAttempt.results` stores, so a repeat submit can replay it. */
+/**
+ * What `AssessmentAttempt.results` stores once the attempt is decided, so a
+ * repeat submit can replay it. While it is open, `results` may hold
+ * {@link PendingResults} instead (I.4.d.d).
+ */
 type StoredResults = {
   items: StoredItem[];
   total: number;
@@ -221,6 +242,8 @@ export class AssessmentsService {
       select: ITEM_SELECT,
     });
     const itemsById = new Map(items.map((i) => [i.id, i]));
+    // The grader's verdicts from earlier undecided submits (I.4.d.d).
+    const kept = readPending(attempt.results);
 
     const graded = await mapLimit(
       attempt.itemIds,
@@ -239,13 +262,38 @@ export class AssessmentsService {
             correctAnswer: '',
             scored: false,
             asked: false,
+            keep: false,
+            reused: false,
           };
         }
+        const viaGrader = asksGrader(question, answer);
+        const reuse = viaGrader
+          ? keptVerdict(kept, itemId, question, answer)
+          : undefined;
+        if (reuse) {
+          // The grader already judged this exact answer to this exact
+          // question on this attempt: don't ask it again.
+          return {
+            itemId,
+            prompt: question.prompt,
+            answer,
+            correct: reuse.correct,
+            correctAnswer: question.expected,
+            scored: true,
+            rating: reuse.rating,
+            asked: true,
+            keep: true,
+            reused: true,
+          };
+        }
+        const result = await this.grade(question, answer);
         return {
           itemId,
           answer,
           asked: true,
-          ...(await this.grade(question, answer)),
+          keep: viaGrader && result.scored,
+          reused: false,
+          ...result,
         };
       },
     );
@@ -268,8 +316,10 @@ export class AssessmentsService {
     );
     if (verdict === 'UNDECIDED') {
       // The answers the grader couldn't judge (an outage) could still change
-      // the outcome (I.4.d.b). Write nothing and leave the attempt open: a
-      // resubmit grades every answer again (I.4.d.c). Never logs answers.
+      // the outcome (I.4.d.b). Record nothing in the course and leave the
+      // attempt open. The grader's verdicts so far are kept on it, so a
+      // resubmit asks only about the rest (I.4.d.d). Never logs answers.
+      await this.keepPending(attemptId, graded);
       this.logger.warn(
         `ASSESSMENT_UNDECIDED attempt=${attemptId} kind=${attempt.kind} asked=${asked.length} right=${correct} ungraded=${ungraded}`,
       );
@@ -382,13 +432,62 @@ export class AssessmentsService {
   private async grade(
     question: RecallQuestion,
     answer: string,
-  ): Promise<Omit<GradedResult, 'itemId' | 'answer' | 'asked'>> {
+  ): Promise<
+    Omit<GradedResult, 'itemId' | 'answer' | 'asked' | 'keep' | 'reused'>
+  > {
     const graded = await this.recall.grade(question, answer);
     return {
       prompt: question.prompt,
       correctAnswer: question.expected,
       ...graded,
     };
+  }
+
+  /**
+   * Keep the grader's verdicts on the open attempt, so a resubmit of the same
+   * answers doesn't ask about them again (I.4.d.d). Written only when this
+   * submit reached a new one. Guarded on IN_PROGRESS, so it never overwrites
+   * a decided result (a concurrent submit that won leaves `count` 0, and the
+   * caller's 503 lets the app's Retry replay it). Best-effort: a failed save
+   * only means the next Retry asks again. Two undecided submits in flight at
+   * once each save their own list and the last one wins, so verdicts only the
+   * other reached are asked again (tech.md section 5: accepted, it costs quota,
+   * never correctness).
+   */
+  private async keepPending(
+    attemptId: string,
+    graded: GradedResult[],
+  ): Promise<void> {
+    if (!graded.some((g) => g.keep && !g.reused)) return;
+    // Field by field, so nothing internal reaches the JSON.
+    const results: PendingResults = {
+      pending: graded.flatMap((g): PendingGrade[] =>
+        g.keep && g.rating !== undefined
+          ? [
+              {
+                itemId: g.itemId,
+                prompt: g.prompt,
+                expected: g.correctAnswer,
+                answer: g.answer,
+                correct: g.correct,
+                rating: g.rating,
+              },
+            ]
+          : [],
+      ),
+    };
+    try {
+      await this.prisma.assessmentAttempt.updateMany({
+        where: { id: attemptId, status: 'IN_PROGRESS' },
+        data: { results },
+      });
+    } catch (err) {
+      // The error's kind only: a Prisma message can echo the query's data,
+      // which holds the learner's answers.
+      this.logger.error(
+        `ASSESSMENT_PENDING_SAVE_FAILED attempt=${attemptId} error=${errorKind(err)}`,
+      );
+    }
   }
 
   /**
@@ -557,6 +656,17 @@ export class AssessmentsService {
  */
 function toResult(item: StoredItem): AssessmentItemResultDto {
   return { ...item, scored: item.scored ?? true };
+}
+
+/**
+ * An error's class (and Prisma code), never its message: a Prisma message can
+ * echo the query's data, and so a learner's answers.
+ */
+function errorKind(err: unknown): string {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    return `${err.name}:${err.code}`;
+  }
+  return err instanceof Error ? err.name : typeof err;
 }
 
 /** Rebuild the result of an already-submitted attempt from what it stored. */
