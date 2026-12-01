@@ -22,7 +22,9 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
 2. **Server unit `chapter-test-retry`** (started 2026-12-01). It keeps `chapter-test-outage` P3 on the free tier: today every Retry grades every answer again, so more than 15 paraphrased answers never decide (`chapter-test-outage/test.md` T1).
-   - The Lead right-sized the brief (`ops/work/chapter-test-retry/brief.md`). **Tech Lead started** on `tech.md`.
+   - The Lead right-sized the brief. **`tech.md` done (G2, I.4.d.d).** The open attempt keeps the grader's verdicts in `results`, and a Retry grades only the answers not yet judged. No schema change; rollback is a revert.
+   - Lead ruling: I.4.d.b point 3 defines "nothing is recorded" by its own list (chapter mark, lesson skips, FSRS), so the plan fits it and needs no PM run.
+   - **Developer started** (worktree `.claude/worktrees/chapter-test-retry`).
    - **Needed before Alpha, unless Gemini billing (Blocker 9) comes first.** It touches no #107 file.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.

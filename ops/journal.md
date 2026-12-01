@@ -149,3 +149,4 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - A fake grader allows 15 calls a minute. 20 right paraphrases give 503 on every Retry, where `main` passes at 15 of 15.
   - It wasn't a merge blocker, because `main`'s silent pass was worse.
   - It breaks P3 on the free tier, which Alpha uses. The Lead opened `chapter-test-retry` with a right-sized brief and sent it to the Tech Lead, because the fix reverses I.4.d.c's rejected alternative.
+- 2026-12-01, `chapter-test-retry` `tech.md` (G2, I.4.d.d): verdicts are kept on the open attempt, and a Retry grades only unjudged answers. The Tech Lead asked whether I.4.d.b point 3 ("nothing is recorded") forbids any write. **Lead ruling:** no. Point 3 defines it by its own list (no chapter mark, no lesson skips, no FSRS writes), and interim verdicts on the open attempt are none of those, so no PM run was needed.
