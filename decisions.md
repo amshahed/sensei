@@ -2239,3 +2239,24 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 - **Listing the verb as the outline item.** G.4.g kept the item's name as the bare kanji.
 
 **Reverse:** Restore the stored KANJIDIC2 first readings as the named reading, with a new entry. Placement attempts and outline responses hold no derived data to repair.
+
+### G.4.l How G.4.k is built: the kanji supplement names each taught kanji's reading, the ingest writes it to `Item.reading`, and one formatter shows it (amends G.4.g point 3) (decided by Tech Lead, 2026-12-01)
+
+**Decision:**
+1. `kanji-supplement.json` gains `readings`, which maps each of the 41 taught kanji to its taught reading exactly as KANJIDIC2 writes it (一: `イチ`, 食: `た.べる`). The kanji ingest sets `Item.reading` to it, or to `kun[0] ?? on[0]` as before. It throws in two cases. The first is a reading that isn't one of that character's own KANJIDIC2 on or kun strings. The second is a verb kanji whose reading isn't its `words` entry. A CI test requires the `readings` keys to equal the kanji in the committed outline spec.
+2. `namedKanjiReading()` in `recall/` is the only formatter. It resolves KANJIDIC2's marks and folds to hiragana (`イチ` → いち, `た.べる` → た(べる)). Placement and the outline use it. `LessonItemDto.reading`, which the app doesn't show, stays as stored.
+3. Placement splits its kanji-reading pool by **declared verb** (`data.word_reading`) instead of by script, still drawing from all 103 kanji. Untaught kanji whose first reading has okurigana are in neither pool. Distractors are compared by a script-folded key, so none is another reading of the asked kanji in either script. A kanji whose stored reading isn't one of its own readings is not asked.
+4. The live fix is a re-run of the kanji ingest after a dry run that must list exactly 20 rows, each a `reading` change (校 is already `コウ`). It is a reversible content update of the G.4.g class: each new value is in the same row's data, and there is a committed backup and a rehearsed one-statement rollback. The Lead confirms the classification before applying.
+
+**Why:** The ingest is an upsert, so only a fix it applies survives a re-import (G.4.g). Every reader of a kanji's `Item.reading` is a place G.4.k says must name the taught reading. Correcting the column, as G.4.g did for 校's meaning, is therefore safer than a side key that the next reader could miss. Storing KANJIDIC2's own string keeps an invariant that holds for all 103 rows today and can be checked in SQL: a kanji's reading is one of its KANJIDIC2 readings. Presentation (script, brackets) belongs in one function. The script split was why 校 was never asked, and a split by okurigana would put adjectives among verbs. Full plan in `ops/work/kanji-taught-reading/tech.md`.
+
+**Rejected:**
+- A one-off SQL update (lost on re-import).
+- Deriving readings from published lessons (gitignored, ambiguous, and a republish would move placement).
+- A `data.taught_reading` key.
+- A taught-reading map in code.
+- Storing the display form in `Item.reading`.
+- Pools from the 41 taught kanji only: later chapters' choices could be ruled out from earlier chapters.
+- Classifying untaught okurigana readings as verbs by their ending.
+
+**Reverse:** Remove the `readings` block and re-run the kanji ingest, or apply the 20-row `UPDATE` in the tech plan's section 3.5. The code can stay: it then shows KANJIDIC2's first readings in hiragana.
