@@ -45,6 +45,25 @@ export function recallResult(
   };
 }
 
+/**
+ * True when grading this answer asks the AI grader (G.4.h): a non-blank
+ * meaning answer that isn't a listed meaning. Everything else is decided
+ * locally, needs no quota and is always scored. The one definition of that
+ * routing, shared with chapter tests, which keep the grader's verdicts
+ * (I.4.d.d).
+ */
+export function asksGrader(
+  question: RecallQuestion,
+  rawAnswer: string,
+): boolean {
+  const answer = rawAnswer.trim();
+  return (
+    question.check === 'meaning' &&
+    answer !== '' &&
+    !question.accepted.some((m) => isListedMeaning(answer, m))
+  );
+}
+
 /** Grades a typed answer to a {@link RecallQuestion} (one rule set for every surface). */
 @Injectable()
 export class RecallGraderService {
@@ -75,7 +94,7 @@ export class RecallGraderService {
       case 'meaning': {
         // G.4.h: a listed meaning is decided here, like a kana or reading
         // match, so it never waits on the grader or depends on it being up.
-        if (question.accepted.some((m) => isListedMeaning(answer, m))) {
+        if (!asksGrader(question, answer)) {
           return {
             correct: true,
             scored: true,
