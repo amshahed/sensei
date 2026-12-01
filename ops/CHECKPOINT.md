@@ -23,7 +23,10 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
 2. **Server unit `kanji-taught-reading`** (G.4.k, 2026-12-01). Placement and the outline name each kanji by the reading its lesson teaches (one of its KANJIDIC2 readings), not KANJIDIC2's first. 21 of the 41 live kanji change. Placement stops offering a kanji's own other readings as wrong choices.
    - Why: one miss ends placement, and returning learners were stopped by readings the course never teaches.
-   - **Brief done (G1)**, P1 to P5. **Tech Lead started.** It touches none of #107's files.
+   - **Brief done (G1)**, P1 to P5. **`tech.md` done (G2, G.4.l).** A `readings` block in `kanji-supplement.json`; the ingest throws unless a reading is one of the kanji's own KANJIDIC2 readings. One formatter feeds placement and the outline. None of #107's files.
+   - **Data:** `Item.reading` on 20 live rows (校 is code only). **Lead ruling:** a reversible update in the same class as the 2026-11-23 kanji apply, not the stop list. Each value is in the row's own readings, with a backup and the one-statement rollback in `tech.md` 3.5.
+   - The live apply is by the Lead after merge (`tech.md` 3.6). It stops if the dry run lists anything but those 20 rows.
+   - **Developer started** (worktree `.claude/worktrees/kanji-taught-reading`).
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.

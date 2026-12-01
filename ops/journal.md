@@ -161,3 +161,9 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - **Lead: no new server unit for now.** Everything left on the unblocked backlog is Low. Each unit costs about 4 agent runs (roughly 0.8 to 1M tokens) of the founder's Pro allowance, which the Mac half of #107 and the Alpha run need more.
 - 2026-12-01: the founder replied "continue" to the Lead's pause on new units, so it's lifted. The PM picks the next server unit.
 - 2026-12-01: PM picked `kanji-taught-reading` (G.4.k): 21 of 41 kanji had placement and outline readings the lessons never teach. Backlog tidied: lesson 39's flag is already done (lesson 38 after the swap); the NUL-byte 500 is bundled with the 6,000-character 500, before real learners.
+- 2026-12-01, `kanji-taught-reading` `tech.md` (G2, G.4.l). **Lead ruling on the live data class.** `Item.reading` on 20 kanji rows is a reversible update, not the stop list:
+  - every new value is already in that row's own KANJIDIC2 reading lists;
+  - there is a backup and a one-statement rollback, and a re-ingest without the block also restores the old values;
+  - it is the same class as the 2026-11-23 apply (校's meaning, 9 rows).
+  
+  The stop list covers destructive or irreversible live writes and non-additive schema changes. It goes ahead after a rehearsal (apply, rollback, re-apply, hash-checked) and a dry run that must list exactly those 20 rows.
