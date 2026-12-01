@@ -11,7 +11,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
 ## State
 
 - **108 of 120 lessons are live** (17 chapters, 874 checks). Only the 12 audio lessons remain, and they wait for Azure (Blocker 2). The PM reviewed every wave (`ops/work/22c-full-batch/`).
-- Merged since 2026-11-16, each with a Tester PASS: **#119 `chapter-test-retry`** (2026-12-01, `2589ba4`: a Retry grades only unjudged answers, so free-tier chapter tests decide; I.4.d.d), **#115 `chapter-test-outage`** (2026-12-01, `972555e`: an outage never decides a chapter test or skip-test, I.4.d.b and I.4.d.c), #82 `authoring-hardening`, #91 `open-check-followup`, #95 `authoring-polish`, #99 `grading-fallback-honesty` (B5) and **#112 `exact-meaning-grading`** (2026-11-28, `8470662`). With #112, a typed listed meaning is marked right without the grader in reviews, practice, chapter tests and skip-tests (G.4.h to G.4.j).
+- Merged since 2026-11-16, each with a Tester PASS: **#123 `kanji-taught-reading`** (2026-12-01, `9861f7f`, live data applied: placement and the outline use each kanji's taught reading; G.4.k, G.4.l), **#119 `chapter-test-retry`** (2026-12-01, `2589ba4`: a Retry grades only unjudged answers, so free-tier chapter tests decide; I.4.d.d), **#115 `chapter-test-outage`** (2026-12-01, `972555e`: an outage never decides a chapter test or skip-test, I.4.d.b and I.4.d.c), #82 `authoring-hardening`, #91 `open-check-followup`, #95 `authoring-polish`, #99 `grading-fallback-honesty` (B5) and **#112 `exact-meaning-grading`** (2026-11-28, `8470662`). With #112, a typed listed meaning is marked right without the grader in reviews, practice, chapter tests and skip-tests (G.4.h to G.4.j).
 - One code PR is open (#107). Server units run beside it only if they touch none of its files (Lead ruling 2026-11-28, in the journal).
 
 ## Next actions
@@ -21,12 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **Server unit `kanji-taught-reading`** (G.4.k, 2026-12-01). Placement and the outline name each kanji by the reading its lesson teaches (one of its KANJIDIC2 readings), not KANJIDIC2's first. 21 of the 41 live kanji change. Placement stops offering a kanji's own other readings as wrong choices.
-   - Why: one miss ends placement, and returning learners were stopped by readings the course never teaches.
-   - **Brief done (G1)**, P1 to P5. **`tech.md` done (G2, G.4.l).** A `readings` block in `kanji-supplement.json`; the ingest throws unless a reading is one of the kanji's own KANJIDIC2 readings. One formatter feeds placement and the outline. None of #107's files.
-   - **Data:** `Item.reading` on 20 live rows (校 is code only). **Lead ruling:** a reversible update in the same class as the 2026-11-23 kanji apply, not the stop list. Each value is in the row's own readings, with a backup and the one-statement rollback in `tech.md` 3.5.
-   - The live apply is by the Lead after merge (`tech.md` 3.6). It stops if the dry run lists anything but those 20 rows.
-   - **Developer started** (worktree `.claude/worktrees/kanji-taught-reading`).
+2. **No server unit in progress.** The PM picks the next one if the founder says to continue. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -56,6 +51,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 - **[PICKED 2026-11-28: unit `chapter-test-outage`, brief at `ops/work/chapter-test-outage/brief.md`, decision I.4.d.b. The brief's fix replaces the "minimum share" below.]** **Skip-test outage loophole, before real learners** (`exact-meaning-grading/test.md` F1, already on `main`). With the grader down, unscored answers drop out of the total, so one right answer plus 19 junk ones passes a skip-test and skips the chapter (`assessments.service.ts:237`). Fix: require a minimum share of scored answers before `passed`, at least for a skip-test.
 - **After #107 merges:** HTTP cases for no-result submits (`chapter-test-outage/test.md`). Also `exact-meaning-grading/test.md` F2. `app.integration.spec.ts:731` no longer reaches the grader's fallback. Give its item a meaning like 'sushi; raw fish'.
 - **After #107 merges:** `age-confirmation/test.md` F1. Two simultaneous first requests for an account with no row: the loser gets a 500. Make `submitAge`, `submitIntake` and `ensureUser` conflict-safe. In the app, ignore a failed `answerAge` once an answer is stored.
+- Placement can't ask an adjective kanji such as 高い (`kanji-taught-reading/dev.md` section 8).
 - **Before these words are taught** (`exact-meaning-grading/test.md` F3 to F7):
   - 全然 and ちっとも “(not) at all” would accept “at all”, 決して “(not) ever” would accept “ever”, and それほど “to that degree” would accept “that degree”;
   - 犬's nested brackets mean “dog” isn't accepted;
@@ -75,7 +71,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 ## Live facts
 
 - Anthropic credit: **about $10 left**. The rest of the course is about $2.
-- Neon default branch: migrations through `20261104230000_reminders`. 108 lessons (874 checks), 1 user, 1,625 items.
+- Neon default branch: migrations through `20261104230000_reminders`. 108 lessons (874 checks), 1 user, 1,625 items. Kanji rows hash `184a498e…` since 2026-12-01 (backup `ops/work/kanji-taught-reading/kanji-rows-before.json`).
 - `skeleton.json` is gitignored. Rebuild it only with `authoring:outline --force` when the outline spec changes, and diff it against a backup.
 - Drafts live in `tools/authoring/output/` and approved lessons in `tools/authoring/published/`, both gitignored. Don't delete them.
 - The founder is on Claude Pro. Run one agent at a time, and scope re-tests to the diff.

@@ -167,3 +167,17 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - it is the same class as the 2026-11-23 apply (校's meaning, 9 rows).
   
   The stop list covers destructive or irreversible live writes and non-additive schema changes. It goes ahead after a rehearsal (apply, rollback, re-apply, hash-checked) and a dry run that must list exactly those 20 rows.
+
+## 2026-12-01: kanji-taught-reading merged (#123) and applied to live
+
+- Tester PASS on `ce6a4df`, CI green, merged as `9861f7f`.
+  - The hard constraint held: four bad supplement entries were refused, and in 40 placements, all 183 right answers and all 549 wrong choices were real readings.
+  - P5 is identical against `main`.
+- **Live apply (Lead, `tech.md` 3.6), straight after the merge:**
+  1. The default branch is `br-little-cell-bariz1cz`. `apps/api/.env`'s endpoint `ep-royal-night-baymfkxg` was confirmed to belong to it through the Neon MCP.
+  2. Before-hash `e90e65bd…` (103 rows), identical to the rehearsal's. The backup, read with Prisma, is `ops/work/kanji-taught-reading/kanji-rows-before.json`.
+  3. The dry run listed exactly 20 rows, checked by script against the `tech.md` 3.1 table: 20 of 20 identical. The stop condition wasn't met.
+  4. Applied: upserted 103 rows. A second dry run shows 0 of 103 would change, so a re-import keeps the fix.
+  5. After-hash `184a498e83ad2d8fe8687906addc14fc`, equal to the rehearsal's after-state that the Tester verified. Canonical-reading violations: 0. 食 is た.べる and 三 is サン.
+- **Rollback:** the one-statement `UPDATE` in `tech.md` 3.5 (expect `UPDATE 20`), or revert the `readings` block and re-ingest.
+- Worktrees `kanji-taught-reading`, `tester-ktr` and `tester-ktr-main` were removed (clean, on `main`). For the PM: placement can't ask an adjective kanji such as 高い (backlog).

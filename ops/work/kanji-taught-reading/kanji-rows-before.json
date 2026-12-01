@@ -1,0 +1,419 @@
+{
+ "takenAt": "2026-12-01T23:37:17.178Z",
+ "branch": "default (br-little-cell-bariz1cz)",
+ "hash": "e90e65bd3ee98a01850fa87c50a1aab3",
+ "rows": [
+  {
+   "id": "ja:kanji:一",
+   "reading": "ひと-"
+  },
+  {
+   "id": "ja:kanji:七",
+   "reading": "なな"
+  },
+  {
+   "id": "ja:kanji:万",
+   "reading": "よろず"
+  },
+  {
+   "id": "ja:kanji:三",
+   "reading": "み"
+  },
+  {
+   "id": "ja:kanji:上",
+   "reading": "うえ"
+  },
+  {
+   "id": "ja:kanji:下",
+   "reading": "した"
+  },
+  {
+   "id": "ja:kanji:中",
+   "reading": "なか"
+  },
+  {
+   "id": "ja:kanji:九",
+   "reading": "ここの"
+  },
+  {
+   "id": "ja:kanji:二",
+   "reading": "ふた"
+  },
+  {
+   "id": "ja:kanji:五",
+   "reading": "いつ"
+  },
+  {
+   "id": "ja:kanji:人",
+   "reading": "ひと"
+  },
+  {
+   "id": "ja:kanji:今",
+   "reading": "いま"
+  },
+  {
+   "id": "ja:kanji:休",
+   "reading": "やす.む"
+  },
+  {
+   "id": "ja:kanji:会",
+   "reading": "あ.う"
+  },
+  {
+   "id": "ja:kanji:何",
+   "reading": "なに"
+  },
+  {
+   "id": "ja:kanji:先",
+   "reading": "さき"
+  },
+  {
+   "id": "ja:kanji:入",
+   "reading": "い.る"
+  },
+  {
+   "id": "ja:kanji:八",
+   "reading": "や"
+  },
+  {
+   "id": "ja:kanji:六",
+   "reading": "む"
+  },
+  {
+   "id": "ja:kanji:円",
+   "reading": "まる.い"
+  },
+  {
+   "id": "ja:kanji:出",
+   "reading": "で.る"
+  },
+  {
+   "id": "ja:kanji:分",
+   "reading": "わ.ける"
+  },
+  {
+   "id": "ja:kanji:前",
+   "reading": "まえ"
+  },
+  {
+   "id": "ja:kanji:北",
+   "reading": "きた"
+  },
+  {
+   "id": "ja:kanji:十",
+   "reading": "とお"
+  },
+  {
+   "id": "ja:kanji:千",
+   "reading": "ち"
+  },
+  {
+   "id": "ja:kanji:午",
+   "reading": "うま"
+  },
+  {
+   "id": "ja:kanji:半",
+   "reading": "なか.ば"
+  },
+  {
+   "id": "ja:kanji:南",
+   "reading": "みなみ"
+  },
+  {
+   "id": "ja:kanji:友",
+   "reading": "とも"
+  },
+  {
+   "id": "ja:kanji:口",
+   "reading": "くち"
+  },
+  {
+   "id": "ja:kanji:古",
+   "reading": "ふる.い"
+  },
+  {
+   "id": "ja:kanji:右",
+   "reading": "みぎ"
+  },
+  {
+   "id": "ja:kanji:名",
+   "reading": "な"
+  },
+  {
+   "id": "ja:kanji:四",
+   "reading": "よ"
+  },
+  {
+   "id": "ja:kanji:国",
+   "reading": "くに"
+  },
+  {
+   "id": "ja:kanji:土",
+   "reading": "つち"
+  },
+  {
+   "id": "ja:kanji:外",
+   "reading": "そと"
+  },
+  {
+   "id": "ja:kanji:多",
+   "reading": "おお.い"
+  },
+  {
+   "id": "ja:kanji:大",
+   "reading": "おお-"
+  },
+  {
+   "id": "ja:kanji:天",
+   "reading": "あまつ"
+  },
+  {
+   "id": "ja:kanji:女",
+   "reading": "おんな"
+  },
+  {
+   "id": "ja:kanji:子",
+   "reading": "こ"
+  },
+  {
+   "id": "ja:kanji:学",
+   "reading": "まな.ぶ"
+  },
+  {
+   "id": "ja:kanji:安",
+   "reading": "やす.い"
+  },
+  {
+   "id": "ja:kanji:小",
+   "reading": "ちい.さい"
+  },
+  {
+   "id": "ja:kanji:少",
+   "reading": "すく.ない"
+  },
+  {
+   "id": "ja:kanji:山",
+   "reading": "やま"
+  },
+  {
+   "id": "ja:kanji:川",
+   "reading": "かわ"
+  },
+  {
+   "id": "ja:kanji:左",
+   "reading": "ひだり"
+  },
+  {
+   "id": "ja:kanji:年",
+   "reading": "とし"
+  },
+  {
+   "id": "ja:kanji:店",
+   "reading": "みせ"
+  },
+  {
+   "id": "ja:kanji:後",
+   "reading": "のち"
+  },
+  {
+   "id": "ja:kanji:手",
+   "reading": "て"
+  },
+  {
+   "id": "ja:kanji:新",
+   "reading": "あたら.しい"
+  },
+  {
+   "id": "ja:kanji:日",
+   "reading": "ひ"
+  },
+  {
+   "id": "ja:kanji:時",
+   "reading": "とき"
+  },
+  {
+   "id": "ja:kanji:書",
+   "reading": "か.く"
+  },
+  {
+   "id": "ja:kanji:月",
+   "reading": "つき"
+  },
+  {
+   "id": "ja:kanji:木",
+   "reading": "き"
+  },
+  {
+   "id": "ja:kanji:本",
+   "reading": "もと"
+  },
+  {
+   "id": "ja:kanji:来",
+   "reading": "く.る"
+  },
+  {
+   "id": "ja:kanji:東",
+   "reading": "ひがし"
+  },
+  {
+   "id": "ja:kanji:校",
+   "reading": "コウ"
+  },
+  {
+   "id": "ja:kanji:母",
+   "reading": "はは"
+  },
+  {
+   "id": "ja:kanji:毎",
+   "reading": "ごと"
+  },
+  {
+   "id": "ja:kanji:気",
+   "reading": "いき"
+  },
+  {
+   "id": "ja:kanji:水",
+   "reading": "みず"
+  },
+  {
+   "id": "ja:kanji:火",
+   "reading": "ひ"
+  },
+  {
+   "id": "ja:kanji:父",
+   "reading": "ちち"
+  },
+  {
+   "id": "ja:kanji:生",
+   "reading": "い.きる"
+  },
+  {
+   "id": "ja:kanji:男",
+   "reading": "おとこ"
+  },
+  {
+   "id": "ja:kanji:白",
+   "reading": "しろ"
+  },
+  {
+   "id": "ja:kanji:百",
+   "reading": "もも"
+  },
+  {
+   "id": "ja:kanji:目",
+   "reading": "め"
+  },
+  {
+   "id": "ja:kanji:社",
+   "reading": "やしろ"
+  },
+  {
+   "id": "ja:kanji:空",
+   "reading": "そら"
+  },
+  {
+   "id": "ja:kanji:立",
+   "reading": "た.つ"
+  },
+  {
+   "id": "ja:kanji:耳",
+   "reading": "みみ"
+  },
+  {
+   "id": "ja:kanji:聞",
+   "reading": "き.く"
+  },
+  {
+   "id": "ja:kanji:花",
+   "reading": "はな"
+  },
+  {
+   "id": "ja:kanji:行",
+   "reading": "い.く"
+  },
+  {
+   "id": "ja:kanji:西",
+   "reading": "にし"
+  },
+  {
+   "id": "ja:kanji:見",
+   "reading": "み.る"
+  },
+  {
+   "id": "ja:kanji:言",
+   "reading": "い.う"
+  },
+  {
+   "id": "ja:kanji:話",
+   "reading": "はな.す"
+  },
+  {
+   "id": "ja:kanji:語",
+   "reading": "かた.る"
+  },
+  {
+   "id": "ja:kanji:読",
+   "reading": "よ.む"
+  },
+  {
+   "id": "ja:kanji:買",
+   "reading": "か.う"
+  },
+  {
+   "id": "ja:kanji:足",
+   "reading": "あし"
+  },
+  {
+   "id": "ja:kanji:車",
+   "reading": "くるま"
+  },
+  {
+   "id": "ja:kanji:週",
+   "reading": "シュウ"
+  },
+  {
+   "id": "ja:kanji:道",
+   "reading": "みち"
+  },
+  {
+   "id": "ja:kanji:金",
+   "reading": "かね"
+  },
+  {
+   "id": "ja:kanji:長",
+   "reading": "なが.い"
+  },
+  {
+   "id": "ja:kanji:間",
+   "reading": "あいだ"
+  },
+  {
+   "id": "ja:kanji:雨",
+   "reading": "あめ"
+  },
+  {
+   "id": "ja:kanji:電",
+   "reading": "デン"
+  },
+  {
+   "id": "ja:kanji:食",
+   "reading": "く.う"
+  },
+  {
+   "id": "ja:kanji:飲",
+   "reading": "の.む"
+  },
+  {
+   "id": "ja:kanji:駅",
+   "reading": "エキ"
+  },
+  {
+   "id": "ja:kanji:高",
+   "reading": "たか.い"
+  },
+  {
+   "id": "ja:kanji:魚",
+   "reading": "うお"
+  }
+ ]
+}
