@@ -296,7 +296,10 @@ describe('AssessmentsService', () => {
         skippedLessonIds: [],
       },
     };
-    /** An undecided submit records nothing at all (I.4.d.b point 3). */
+    /**
+     * An undecided submit records nothing at all (I.4.d.b point 3), and with
+     * no grader verdict to keep it doesn't even save one (I.4.d.d).
+     */
     const expectNothingWritten = () => {
       expect(attemptUpdateMany).not.toHaveBeenCalled();
       expect(markUpsert).not.toHaveBeenCalled();

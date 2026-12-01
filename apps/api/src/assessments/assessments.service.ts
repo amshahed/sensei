@@ -74,9 +74,9 @@ type GradedResult = AssessmentItemResultDto & {
    */
   asked: boolean;
   /**
-   * A verdict the AI grader reached on this answer, in this submit or an
-   * earlier one: kept on the open attempt if the test is undecided (I.4.d.d).
-   * Internal only, never stored or sent.
+   * A scored verdict from the grader on an answer that went to it, in this
+   * submit or an earlier one: kept on the open attempt if the test is
+   * undecided (I.4.d.d). Internal only, never stored or sent.
    */
   keep: boolean;
   /** Reused from an earlier undecided submit (I.4.d.d). Internal only. */
@@ -449,7 +449,10 @@ export class AssessmentsService {
    * submit reached a new one. Guarded on IN_PROGRESS, so it never overwrites
    * a decided result (a concurrent submit that won leaves `count` 0, and the
    * caller's 503 lets the app's Retry replay it). Best-effort: a failed save
-   * only means the next Retry asks again.
+   * only means the next Retry asks again. Two undecided submits in flight at
+   * once each save their own list and the last one wins, so verdicts only the
+   * other reached are asked again (tech.md section 5: accepted, it costs quota,
+   * never correctness).
    */
   private async keepPending(
     attemptId: string,

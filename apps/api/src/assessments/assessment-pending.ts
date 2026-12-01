@@ -2,9 +2,12 @@ import type { Prisma } from '@prisma/client';
 import { type Grade, Rating } from 'ts-fsrs';
 
 /**
- * A verdict the AI grader reached on one answer of an undecided chapter test,
- * kept on the open attempt so that a Retry of the same answer doesn't ask the
- * grader again (I.4.d.d). Only answers that went to the grader are kept.
+ * The grader's verdict on one answer of an undecided chapter test, kept on the
+ * open attempt so that a Retry of the same answer doesn't ask the grader again
+ * (I.4.d.d). Only answers that went to the grader are kept. Almost always the
+ * AI's verdict; the one exception is the grader's exact-match fallback when an
+ * answer equals the whole stored meaning (e.g. "x; y"), which is deterministic
+ * and kept with the fallback's rating.
  */
 export type PendingGrade = {
   itemId: string;
