@@ -46,10 +46,12 @@ export function isN5Kanji(char: Kd2Character): boolean {
 
 /**
  * The Item row for a KANJIDIC2 character. `supplement` (G.4.g) can pick which
- * of its English senses is the meaning shown, and name the kun reading of the
- * verb its lesson teaches (`data.word_reading`, G.4.f). Both must come from
- * the character's own KANJIDIC2 data, or this throws: the supplement chooses
- * among canonical values and never invents one.
+ * of its English senses is the meaning shown, name the kun reading of the
+ * verb its lesson teaches (`data.word_reading`, G.4.f), and name the reading
+ * its lesson teaches (`reading`, G.4.l; otherwise the first kun, then the
+ * first on reading). Each must come from the character's own KANJIDIC2 data,
+ * or this throws: the supplement chooses among canonical values and never
+ * invents one. A verb kanji's taught reading must be its verb (G.4.k).
  */
 export function buildKanjiItem(
   char: Kd2Character,
@@ -69,7 +71,6 @@ export function buildKanjiItem(
     g.meanings.filter((m) => m.lang === 'en').map((m) => m.value),
   );
 
-  const primaryReading = kunReadings[0] ?? onReadings[0] ?? null;
   const strokeCount = char.misc.strokeCounts[0] ?? 0;
 
   const taughtMeaning = supplement.meanings[char.literal];
@@ -89,6 +90,27 @@ export function buildKanjiItem(
       `kanji-supplement: "${wordReading}" isn't a KANJIDIC2 kun reading of ${char.literal} with okurigana (${kunReadings.join(', ')})`,
     );
   }
+
+  const taughtReading = supplement.readings?.[char.literal];
+  if (
+    taughtReading !== undefined &&
+    ![...onReadings, ...kunReadings].includes(taughtReading)
+  ) {
+    throw new Error(
+      `kanji-supplement: "${taughtReading}" isn't a KANJIDIC2 reading of ${char.literal} (${[...onReadings, ...kunReadings].join(', ')})`,
+    );
+  }
+  if (
+    wordReading !== undefined &&
+    taughtReading !== undefined &&
+    taughtReading !== wordReading
+  ) {
+    throw new Error(
+      `kanji-supplement: ${char.literal} is taught in the verb "${wordReading}", so its reading must be that verb, not "${taughtReading}"`,
+    );
+  }
+  const primaryReading =
+    taughtReading ?? kunReadings[0] ?? onReadings[0] ?? null;
 
   return {
     id: `ja:kanji:${char.literal}`,
@@ -160,7 +182,7 @@ export function diffKanjiRows(
 
 /**
  * Upserts every N5 kanji from a KANJIDIC2 file, with the committed supplement
- * applied (G.4.g). `dryRun` prints what would change, field by field, and
+ * applied (G.4.g, G.4.l). `dryRun` prints what would change, field by field, and
  * writes nothing: how a live apply is checked before it runs.
  */
 export async function ingestKanji(
@@ -184,6 +206,7 @@ export async function ingestKanji(
   const unknown = [
     ...Object.keys(supplement.meanings),
     ...Object.keys(supplement.words),
+    ...Object.keys(supplement.readings ?? {}),
   ].filter((literal) => !n5.has(literal));
   if (unknown.length > 0) {
     throw new Error(
