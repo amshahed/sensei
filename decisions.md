@@ -2174,3 +2174,40 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 **Revisit when:** logs or the Alpha run show one attempt undecided on consecutive submits (`ASSESSMENT_UNDECIDED` next to `GRADING_DEGRADED reason=rate_limited`), or real learners arrive before the paid tier (Blocker 9). The fix then is point 3's rejected alternative.
 
 **Reverse:** Revert the PR. Open attempts expire as usual. Attempts decided meanwhile and the extra inferred-tier rows are ordinary, and need no repair.
+
+## Plan: chapter-test-retry
+
+### I.4.d.d A retried chapter test keeps the grader's verdicts already reached (amends I.4.d.c point 3) (decided by Tech Lead, 2026-12-01)
+
+**Decision:**
+1. When a submit is undecided, every verdict the AI grader reached is kept on the open attempt, in `AssessmentAttempt.results` as `{ pending: [{ itemId, prompt, expected, answer, correct, rating }] }`.
+2. A resubmit reuses a kept verdict only when the grader would be asked exactly the same thing: the same item, prompt, expected answer and learner answer. It asks the grader only about the rest. This replaces I.4.d.c point 3 ("a resubmit grades every answer again").
+3. Only answers that had to go to the grader are kept: non-blank meaning answers that aren't listed meanings.
+   - One predicate decides it, `asksGrader`, shared with `RecallGraderService`.
+   - Kana, readings, blanks and listed meanings are decided locally on every submit, against current content.
+4. The save is guarded on `status = IN_PROGRESS` and is best-effort. It never touches course state.
+   - The deciding submit's claim overwrites `results` with the normal stored result, in its existing guarded update.
+   - A submit with no new grader verdict writes nothing.
+5. **Unchanged:**
+   - I.4.d.b's rules, `assessmentVerdict`, the 503 and the 410;
+   - everything a decided submit writes;
+   - every DTO, route and screen;
+   - the schema.
+
+**Why:**
+- `chapter-test-outage/test.md` T1 reproduced the loop on a 15-calls-a-minute fake grader. With more than 15 answers bound for the grader, every Retry asked about all of them, so at least N − 15 were rate-limited every time. A learner with every answer right got 503 until the attempt expired. That is I.4.d.c's revisit trigger, met.
+- With verdicts kept, each Retry asks only about what is still unjudged. At 15 calls a minute and at most 20 questions, a Retry a minute later decides the test.
+- Each answer now gets one verdict per attempt, so a Retry can't re-roll a verdict the grader already reached. I.4.d.c's "one grading pass" becomes "one verdict per answer".
+- `results` is unused while an attempt is open, and only `submit()` reads it, so no schema change is needed. `schema.prisma` is also a PR #107 file.
+
+**Rejected:**
+- **Retrying the grader on 429 before answering.** I.4.d.b rejects the server waiting, and a per-minute window outlasts the 12 s grading cap.
+- **An in-memory cache.** It is lost on restart or deploy and wrong across instances.
+- **A new column or table.** It needs `schema.prisma` and a migration, for no gain over the existing nullable column.
+- **Keeping every scored verdict, local ones included.** More writes, and local verdicts could go stale against a content edit, for no saving.
+- **A second copy of the listed-meaning check in `assessments/`.** The two copies would drift.
+- **Trusting verdicts the client sends back.**
+
+**Reading of I.4.d.b point 3.** "Nothing is recorded until a submit is decided" is read as course state, which its own list defines: no chapter mark, no lesson skips, no FSRS writes. The open attempt row isn't course state.
+
+**How to reverse:** revert the PR. Old code never reads `results` on an open attempt, and it overwrites `results` when it decides, so rows holding `pending` need no repair. Full plan in `ops/work/chapter-test-retry/tech.md`.
