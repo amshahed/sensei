@@ -150,3 +150,12 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - It wasn't a merge blocker, because `main`'s silent pass was worse.
   - It breaks P3 on the free tier, which Alpha uses. The Lead opened `chapter-test-retry` with a right-sized brief and sent it to the Tech Lead, because the fix reverses I.4.d.c's rejected alternative.
 - 2026-12-01, `chapter-test-retry` `tech.md` (G2, I.4.d.d): verdicts are kept on the open attempt, and a Retry grades only unjudged answers. The Tech Lead asked whether I.4.d.b point 3 ("nothing is recorded") forbids any write. **Lead ruling:** no. Point 3 defines it by its own list (no chapter mark, no lesson skips, no FSRS writes), and interim verdicts on the open attempt are none of those, so no PM run was needed.
+
+## 2026-12-01: chapter-test-retry merged (#119)
+
+- The Tester passed `b8228b2`, but the Lead held the merge for R1. No test pinned the carry-forward of kept verdicts, and a mutation dropping them passed all 220 tests.
+- The Developer, resumed, added C10. With mutation X5 it is the only failure.
+- The Tester, resumed, re-verified the test-only diff: PASS on `b29feb9`, CI green. Merged as `2589ba4`.
+- Worktrees `chapter-test-retry`, `ctr-main` and `ctr-test` removed, all clean and on `main`.
+- R6 (a NUL byte in an answer gives a 500 on `main`) went to the backlog.
+- **Lead: no new server unit for now.** Everything left on the unblocked backlog is Low. Each unit costs about 4 agent runs (roughly 0.8 to 1M tokens) of the founder's Pro allowance, which the Mac half of #107 and the Alpha run need more.
