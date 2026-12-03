@@ -189,3 +189,18 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - Fix in `ops/bin/auto-resume.sh`: any line matching `used <n>% of your` never counts as a limit (`WARN_RE`, `limit_grep`). Checked against 6 lines: both warnings are ignored, and the 4 real limit wordings still match.
 - The watcher was restarted on the new file (killed at 21:33; the window loop restarts it).
 - 2026-12-03: the founder said "continue". The PM picks the next server unit under the standing constraints.
+
+## 2026-12-03: PM picked `answer-limits` (H.2.f)
+
+- **Picked:** the "bundle the two 500s" backlog item, widened to one rule for every typed answer. It is the only before-real-learners item that avoids #107's files and can be proven on the server. Brief at `ops/work/answer-limits/brief.md`.
+- **Measured on `main` `24fa180`:** wanakana's rōmaji-to-kana conversion overflows the stack at 3,515 plain `a`s and about 4,700 characters of `ka`, not "about 6,000". That covers lesson typed checks and every reading question. Lesson checks and reviews don't type-check `answer`, so `{"answer": 5}` reaches `.trim()` and gives a 500. The app's four answer boxes have no `maxLength`. The longest expected answer in the 874 live checks is 80 characters (lesson 120, `ch17-l07` q16).
+- **Rule:** 1,000 characters.
+  - A single answer over it is refused.
+  - In a chapter test it counts as a miss, stored cut to 1,000.
+  - Control characters and unpaired surrogates are dropped.
+  - A non-text answer gets a 400.
+- **Backlog notes that are stale (checkpoint line left as is; the Lead may tidy it):**
+  - "A rare 12-second timeout marks a right paraphrase wrong" no longer holds. Since B.2.c and B.2.g, a fallback miss is unscored ("couldn't grade") in lessons and in recall (`checks.service.ts` `gradeOpen`, `recall-grader.service.ts`).
+  - "Kana differing only in punctuation" is confirmed fixed by H.2.c for 、。,.!?！？. `「ねこ」` still doesn't match `ねこ`. That is minor, with no evidence that learners type it.
+- **Follow-up after #107 merges:** a mobile unit. It adds a 1,000-character limit on the answer boxes, shows the server's reason on a refusal in lessons and the chapter test, and folds onboarding's free text into H.2.f.
+- **G1 (Lead), 2026-12-03: passed.** The brief's evidence was measured on `main`, and each promise has server-side evidence. For the Tech Lead: control-character stripping must run before I.4.d.d's kept-verdict comparison, and over-limit chapter-test answers must never reach wanakana. The stale backlog notes are tidied in the checkpoint.
