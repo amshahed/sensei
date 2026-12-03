@@ -181,3 +181,11 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   5. After-hash `184a498e83ad2d8fe8687906addc14fc`, equal to the rehearsal's after-state that the Tester verified. Canonical-reading violations: 0. 食 is た.べる and 三 is サン.
 - **Rollback:** the one-statement `UPDATE` in `tech.md` 3.5 (expect `UPDATE 20`), or revert the `readings` block and re-ingest.
 - Worktrees `kanji-taught-reading`, `tester-ktr` and `tester-ktr-main` were removed (clean, on `main`). For the PM: placement can't ask an adjective kanji such as 高い (backlog).
+
+## 2026-12-03: auto-resume misread a usage warning; fixed
+
+- On 2026-12-01 at 10:50 the watcher logged "limit seen" for a **warning**, not a limit: "You've used 91% of your 5-hour limit · resets 2:20pm (Europe/London)". It cleared a minute later, so nothing was typed.
+- The risk: if that warning stays on screen while the Lead sits idle at an empty prompt, the watcher types a resume prompt at the stated time. The Lead would then start work nobody asked for.
+- Fix in `ops/bin/auto-resume.sh`: any line matching `used <n>% of your` never counts as a limit (`WARN_RE`, `limit_grep`). Checked against 6 lines: both warnings are ignored, and the 4 real limit wordings still match.
+- The watcher was restarted on the new file (killed at 21:33; the window loop restarts it).
+- 2026-12-03: the founder said "continue". The PM picks the next server unit under the standing constraints.

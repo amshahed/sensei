@@ -36,6 +36,12 @@ RESUME_MSG='Usage window is open again (auto-resume). Resume from ops/CHECKPOINT
 STRICT_RE='limit.*resets?( at)?:? +(in +[0-9]+ ?(h|hr|hrs|hours?|m|min|mins|minutes?)|([a-z]{3,9}\.?,? +([0-9]{1,2}(st|nd|rd|th)?,? +)?)?[0-9]{1,2}(:[0-9]{2})? ?(am|pm)?)'
 # A limit line with no time. Only trusted right above the input box.
 LOOSE_RE='(usage limit reached|limit reached|hit your (usage )?limit|out of usage)'
+# A warning before the limit ("You've used 91% of your 5-hour limit · resets 2:20pm"), seen
+# 2026-12-01. It names a reset time too, but Claude is still usable, so it never counts.
+WARN_RE="used +[0-9]+% +of +your"
+
+# Lines of $1 that match the regex $2 and aren't a usage warning.
+limit_grep() { grep -iE "$2" <<<"$1" | grep -viE "$WARN_RE"; }
 
 log() {
   mkdir -p "$LOG_DIR"
@@ -104,9 +110,9 @@ busy() { grep -q 'esc to interrupt' <<<"$1"; }
 # (anywhere on screen if a dialog hides the box); loose ones only in the last 4.
 find_limit_line() {
   local above="$1" line
-  line="$(tail -n 10 <<<"$above" | grep -iE "$STRICT_RE" | tail -n 1)"
+  line="$(limit_grep "$(tail -n 10 <<<"$above")" "$STRICT_RE" | tail -n 1)"
   if [ -z "$line" ]; then
-    line="$(tail -n 4 <<<"$above" | grep -iE "$LOOSE_RE" | tail -n 1)"
+    line="$(limit_grep "$(tail -n 4 <<<"$above")" "$LOOSE_RE" | tail -n 1)"
   fi
   printf '%s' "$line"
 }
@@ -185,7 +191,7 @@ once() {
   echo "input box:   $([ "$HAS_BOX" = 1 ] && echo "found, text: '${BOX}'" || echo "not found")"
   echo "busy:        $(busy "$screen" && echo yes || echo no)"
   line="$(find_limit_line "$ABOVE")"
-  [ "$HAS_BOX" = 0 ] && [ -z "$line" ] && line="$(grep -iE "$STRICT_RE" <<<"$screen" | tail -n 1)"
+  [ "$HAS_BOX" = 0 ] && [ -z "$line" ] && line="$(limit_grep "$screen" "$STRICT_RE" | tail -n 1)"
   echo "limit line:  ${line:-none}"
   if [ -n "$line" ]; then
     target="$(parse_reset "$line")"
@@ -225,7 +231,7 @@ watch_loop() {
     split_screen "$screen"
     line="$(find_limit_line "$ABOVE")"
     if [ "$HAS_BOX" = 0 ] && [ -z "$line" ]; then
-      line="$(grep -iE "$STRICT_RE" <<<"$screen" | tail -n 1)"
+      line="$(limit_grep "$screen" "$STRICT_RE" | tail -n 1)"
     fi
     if [ -z "$line" ]; then
       if [ -n "$seen_line" ]; then log "limit message gone"; fi

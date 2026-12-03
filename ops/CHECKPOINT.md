@@ -1,6 +1,6 @@
 # Checkpoint
 
-Last updated: 2026-11-28 by the Lead (server session).
+Last updated: 2026-12-03 by the Lead (server session).
 
 Resume point for any session. Overwritten, never appended. Details live in `ops/journal.md` and `ops/work/`.
 
@@ -21,7 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **No server unit in progress.** The PM picks the next one if the founder says to continue. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
+2. **PM picking the next server unit** (founder said "continue", 2026-12-03). It must touch none of #107's files (`gh pr view 107 --json files`), be provable on the server, and be small. If the PM hasn't written a brief yet, restart it. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -35,7 +35,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 
 - The server `turingMachine` is the default: tmux session `sensei`, with Remote Control under the name "sensei". The Mac is needed for the simulator, the Alpha run and Testers that need on-screen proof. See `ops/DEVICES.md`.
 - Move with `bash ops/bin/handoff.sh` (leaving) and `bash ops/bin/setup-device.sh` (arriving). Secrets, transcripts and drafts travel through the private store with `state.mjs`.
-- **Auto-resume:** tmux window `sensei:auto-resume` types a resume prompt when a usage limit lifts. It failed on 2026-11-28 (a side column made the box look full; idle for 3 days) and was fixed on 2026-12-01 (journal). After a limit, check its log and that any cut-off agent was restarted.
+- **Auto-resume:** tmux window `sensei:auto-resume` types a resume prompt when a usage limit lifts. It failed on 2026-11-28 (a side column made the box look full; idle for 3 days) and was fixed on 2026-12-01. Since 2026-12-03 it ignores the "used 91% of your limit" warning (journal). After a limit, check its log and that any cut-off agent was restarted.
 
 ## In flight
 
