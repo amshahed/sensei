@@ -204,3 +204,24 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - "Kana differing only in punctuation" is confirmed fixed by H.2.c for 、。,.!?！？. `「ねこ」` still doesn't match `ねこ`. That is minor, with no evidence that learners type it.
 - **Follow-up after #107 merges:** a mobile unit. It adds a 1,000-character limit on the answer boxes, shows the server's reason on a refusal in lessons and the chapter test, and folds onboarding's free text into H.2.f.
 - **G1 (Lead), 2026-12-03: passed.** The brief's evidence was measured on `main`, and each promise has server-side evidence. For the Tech Lead: control-character stripping must run before I.4.d.d's kept-verdict comparison, and over-limit chapter-test answers must never reach wanakana. The stale backlog notes are tidied in the checkpoint.
+
+## 2026-12-03: Tech Lead plan for `answer-limits` (H.2.g)
+
+- **Plan:** `ops/work/answer-limits/tech.md`. One module, `common/answer-text.ts`, runs first on every surface, then each surface applies its policy:
+  - lesson checks, reviews and practice refuse an answer over the limit with a 400;
+  - a chapter test scores it wrong and stores it cut to 1,000;
+  - checks and reviews get controller type guards.
+  A "character" is a code point, counted after dropping control characters (other than whitespace) and lone surrogates, then trimming. Decision H.2.g.
+- **Spikes on `main` `9cc0453`** (scratch only; read-only `SELECT`s on `test-open-check-followup`, never the default branch):
+  - wanakana overflows from 3,750 code points of plain `a` (1,797 at half the stack). Emoji and combining marks never overflow.
+  - Every BMP code point was run through the real matcher. Only U+0000 and U+D800–DBFF throw, both in kuromoji. So **a NUL is a 500 on every typed-reading path**, not only at the chapter-test save (wider than R6).
+  - Postgres jsonb refuses `\u0000` (22P05) and both lone surrogates (22P02), and accepts other controls. The brief's surrogate claim is confirmed.
+- **Mobile, read only:** reviews and practice turn any 4xx into "can't be checked" with Skip (`RecallCard.tsx`). The brief's claim holds. No mobile change.
+- **For the PM:**
+  - a composite emoji counts as its code points;
+  - "dog + NUL" on a review already passes on `main`, so the Tester separates the builds with reading questions and chapter tests;
+  - new backlog item: NUL in a URL id probably gives a 500 at lookup (hand-built only).
+- **For #107:** the new HTTP spec seeds learners with `ageAnswer: 'ADULT'`, so it passes on either side of #107. The Tester checks it with a trial merge of `4c75871`.
+- **G2 (Lead), 2026-12-03: passed** (`answer-limits/tech.md`, H.2.g). It touches no #107 file, and each promise maps to unit and HTTP cases that are red on `main` (section 5.4). Cleaning runs before `asksGrader`, `keptVerdict` and the `pending` save, so I.4.d.d holds. An over-limit test answer is scored wrong, so I.4.d.b can decide the test.
+  - **The Lead accepts the plan's section 8 notes, with no promise change:** characters are code points, so a composite emoji counts as several; an open lesson check now sends trimmed text; NUL also crashes every typed-reading path, and the same fix covers it.
+  - The URL-id NUL item went to the PM backlog.

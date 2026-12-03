@@ -2296,3 +2296,48 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 - Fixing only the chapter-test save.
 
 **How to reverse:** Remove the limit and the character filter with a new entry. No data is migrated. Chapter tests saved meanwhile hold at most 1,000 characters of an over-long answer, and that is not restorable or needed. Full reasoning is in `ops/work/answer-limits/brief.md`.
+
+## Plan: answer-limits
+
+### H.2.g How H.2.f is built: one answer-text module run first on every surface, counted in code points (decided by Tech Lead, 2026-12-03)
+
+**Decision:**
+1. `apps/api/src/common/answer-text.ts` decides what an answer's text is:
+   - control characters that aren't whitespace are dropped (Unicode Cc except U+0009–U+000D and U+0085);
+   - then every lone surrogate is dropped;
+   - then the text is trimmed.
+   The output is always well-formed. Zero-width and formatting characters are untouched.
+2. **A "character" is a Unicode code point**, counted after step 1. The limit is 1,000, and exactly 1,000 passes.
+3. **Single answers.**
+   - `ChecksService.grade`, `ReviewsService.grade` and `PracticeService.answer` call `singleAnswer` as their first statement, before any database read.
+   - Over the limit, it returns 400 `This answer is too long: an answer can be at most 1,000 characters.`
+   - An open lesson check now sends the grader the trimmed text, like every other surface.
+4. **Chapter tests.**
+   - `AssessmentsService.submit` runs `testAnswer` on each answer before the unaskable check, `asksGrader`, `keptVerdict` and the `pending` save. So I.4.d.d always compares cleaned text, and a Retry of the same body reuses its verdicts.
+   - An over-limit answer is scored wrong (`scored: true`, never kept) without reaching the matcher or the grader. It is stored cut to its first 1,000 code points.
+5. **Non-string answers.**
+   - Checks and reviews gain controller type guards, as practice and chapter tests already have: 400 `Body must be { … }.`
+   - An absent or `null` answer is still blank.
+6. **No change to** schema, shared types, DTOs, routes or the app.
+
+**Why:**
+- **Measured on `main`:**
+  - the typed-answer matcher throws on exactly two kinds of code point: U+0000 and U+D800–U+DBFF (kuromoji), out of every BMP code point tried;
+  - Postgres jsonb refuses U+0000 (22P05) and every lone surrogate, high or low (22P02).
+  So dropping these makes every answer safe to match and to store, on every surface.
+- **Code points bound what crashes.** wanakana overflows on a long unbroken run of rōmaji: from 3,750 code points at the default stack, and 1,797 at half the stack. Grapheme counting would let unbounded combining marks through as "one character". UTF-16 units would count an emoji as two, against H.2.f.
+- **Cleaning first** keeps I.4.d.d's comparison and the stored answer in step.
+- **Scoring an over-limit answer wrong**, not ungraded, lets I.4.d.b decide the test.
+- A service-level check lets the existing service specs prove that nothing is read, graded or counted.
+- Full plan in `ops/work/answer-limits/tech.md`.
+
+**Rejected:**
+- A global pipe or interceptor that cleans every body. It also touches onboarding (PR #107), and can't express the per-surface policy.
+- class-validator DTOs.
+- Applying the limit in the controllers.
+- Cleaning inside `RecallGraderService` (too late for I.4.d.d).
+- Replacing lone surrogates with U+FFFD (`toWellFormed`).
+- Grapheme or UTF-16 counting.
+- A crash-proof converter instead of a limit.
+
+**How to reverse:** revert the PR. No data needs repair. Answers stored meanwhile are clean and at most 1,000 code points (H.2.f).
