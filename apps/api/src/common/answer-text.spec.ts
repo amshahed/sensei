@@ -143,8 +143,11 @@ describe('the 1,000-character limit (H.2.f)', () => {
   const a = (n: number) => 'a'.repeat(n);
   const emoji = (n: number) => '😀'.repeat(n);
 
-  it('is 1,000 code points', () => {
+  it('is 1,000 code points, and the refusal says so word for word (H.2.g 1.4)', () => {
     expect(ANSWER_MAX_CHARS).toBe(1000);
+    expect(ANSWER_TOO_LONG).toBe(
+      'This answer is too long: an answer can be at most 1,000 characters.',
+    );
   });
 
   // U5

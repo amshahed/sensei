@@ -8,9 +8,11 @@ import { BadRequestException } from '@nestjs/common';
  */
 export const ANSWER_MAX_CHARS = 1000;
 
-/** The refusal for a single answer over the limit (P1). Never echoes it. */
-export const ANSWER_TOO_LONG =
-  'This answer is too long: an answer can be at most 1,000 characters.';
+/**
+ * The refusal for a single answer over the limit (P1), naming the limit from
+ * {@link ANSWER_MAX_CHARS} so the two can't disagree. Never echoes the answer.
+ */
+export const ANSWER_TOO_LONG = `This answer is too long: an answer can be at most ${ANSWER_MAX_CHARS.toLocaleString('en-US')} characters.`;
 
 /**
  * Control characters that aren't whitespace: Unicode Cc minus White_Space, so
