@@ -232,3 +232,21 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - An empty request body was also a 500 on `main` for checks and reviews (Express 5 leaves `body` undefined). It is now a 400.
 - **Lead ruling on U+0085 (NEL), from the code review: keep it as H.2.g says.** JS `trim()` doesn't remove it, so `dog` followed by NEL goes to the grader instead of the listed-meaning match. That is the same as `main`, nothing crashes, no keyboard types it, and the grader still sees the visible text. Changing it would amend H.2.g and force a re-test for no learner gain. No backlog item.
 - **For the PM's backlog, before any deploy:** `start:prod` (`node dist/main`) may not match the build's `dist/src/main.js` output.
+
+## 2026-12-03: answer-limits merged (#128)
+
+- The Tester passed `0f4e13f`, and CI is green. Merged as `8018bdd`.
+  - P1 to P6 were proven on the real API on `test-open-check-followup`, each against `main`.
+  - The fuzz run sent 221 values to all five surfaces: 1,378 single answers and 105 chapter submits, with no 500 and no hang.
+  - Lesson 120's real self-introduction gave the grader byte-identical input on both builds.
+  - The I.4.d.d Retry still reuses kept verdicts.
+- Findings, none blocking:
+  - F1 NEL isn't trimmed. It is the same as `main`, and it went to the backlog.
+  - F2 and F3 are Low and justified.
+  - F4 is a stale comment, on the backlog.
+  - F5 narrows the URL-id backlog item to NUL only.
+- No live-data step: there's no deployed API yet, and no schema change.
+- The 34 `tst-al-*` learners were left on the throwaway branch.
+- Worktrees `answer-limits`, `test-answer-limits` and `test-al-main` were removed, and `feat/answer-limits` was deleted locally and on GitHub.
+- The finished PICKED lines (chapter-test-outage, kanji-taught-reading, answer-limits) were dropped from the checkpoint backlog. Their units hold the record.
+- **Next:** the founder's "continue" stands, so the PM picks the next server unit.
