@@ -225,3 +225,10 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - **G2 (Lead), 2026-12-03: passed** (`answer-limits/tech.md`, H.2.g). It touches no #107 file, and each promise maps to unit and HTTP cases that are red on `main` (section 5.4). Cleaning runs before `asksGrader`, `keptVerdict` and the `pending` save, so I.4.d.d holds. An over-limit test answer is scored wrong, so I.4.d.b can decide the test.
   - **The Lead accepts the plan's section 8 notes, with no promise change:** characters are code points, so a composite emoji counts as several; an open lesson check now sends trimmed text; NUL also crashes every typed-reading path, and the same fix covers it.
   - The URL-id NUL item went to the PM backlog.
+
+## 2026-12-03: answer-limits PR #128 (Developer)
+
+- PR #128, head `0f4e13f`. The API suite has 70 suites and 1,873 tests (`main`: 68 and 1,765). 48 new tests are red on `main`. A trial merge with #107's `4c75871` is clean, with 73 suites green. Mutations M1 to M8 turn red as planned. No database or #107 file was touched. Details in `dev.md`.
+- An empty request body was also a 500 on `main` for checks and reviews (Express 5 leaves `body` undefined). It is now a 400.
+- **Lead ruling on U+0085 (NEL), from the code review: keep it as H.2.g says.** JS `trim()` doesn't remove it, so `dog` followed by NEL goes to the grader instead of the listed-meaning match. That is the same as `main`, nothing crashes, no keyboard types it, and the grader still sees the visible text. Changing it would amend H.2.g and force a re-test for no learner gain. No backlog item.
+- **For the PM's backlog, before any deploy:** `start:prod` (`node dist/main`) may not match the build's `dist/src/main.js` output.
