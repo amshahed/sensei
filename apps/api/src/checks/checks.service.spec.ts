@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Rating } from 'ts-fsrs';
 import { ChecksService } from './checks.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,6 +13,7 @@ import {
   type LessonWithRelations,
 } from '../lessons/lesson.mapper';
 import { reversing } from '../testing/random';
+import { ANSWER_TOO_LONG } from '../common/answer-text';
 
 const check = {
   id: 'chk-1',
@@ -451,6 +452,30 @@ describe('ChecksService', () => {
           expect(retried.correct).toBe(true);
         },
       );
+
+      const neko = {
+        ...typedCheck,
+        targetItemId: 'ja:vocab:猫',
+        prompt: 'Read this word and type how it sounds: ねこ',
+        data: { answer: 'ねこ' },
+      };
+
+      // C3 (H.2.f P3): on main the tokenizer throws a TypeError on both.
+      it.each([
+        ['a NUL', 'ねこ\u0000'],
+        ['a lone high surrogate', '\ud800neko'],
+      ])(
+        'grades an answer with %s on the rest of its text (H.2.f)',
+        async (_name, typedIn) => {
+          expect((await grade(neko, typedIn)).correct).toBe(true);
+        },
+      );
+
+      // C4 (H.2.f P4): the longest answer allowed is well short of the
+      // converter's stack overflow.
+      it('grades 1,000 letters of rōmaji without throwing (H.2.f)', async () => {
+        expect((await grade(neko, 'a'.repeat(1000))).correct).toBe(false);
+      });
     });
   });
 
@@ -898,6 +923,48 @@ describe('ChecksService', () => {
       await realService.grade('chk-open', 'a paraphrase', 'u');
 
       expect(rows.get('u:ja:phrase:ohayou')).toBe(original);
+    });
+  });
+
+  describe('an answer over the limit, and invisible characters (H.2.f)', () => {
+    // C1 (P1)
+    it('refuses 1,001 characters before reading, grading or counting anything', async () => {
+      findUnique.mockResolvedValue(openCheck);
+
+      await expect(
+        service.grade('chk-open', 'a'.repeat(1001), 'dev-user'),
+      ).rejects.toThrow(new BadRequestException(ANSWER_TOO_LONG));
+
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(gradeOpen).not.toHaveBeenCalled();
+      expect(recordCheckResult).not.toHaveBeenCalled();
+      expect(seedInferred).not.toHaveBeenCalled();
+    });
+
+    // C2 (P4)
+    it.each([
+      ['exactly 1,000 characters', 'a'.repeat(1000)],
+      [
+        '1,000 with 50 NULs and spaces at either end',
+        `  ${'a'.repeat(500)}${'\u0000'.repeat(50)}${'a'.repeat(500)}\n`,
+      ],
+    ])('sends the grader %s as its 1,000-character text', async (_n, sent) => {
+      findUnique.mockResolvedValue(openCheck);
+      gradeOpen.mockResolvedValue({
+        rating: 'Again',
+        correct: false,
+        feedback: '',
+        exemplar: 'おはようございます',
+        gradedBy: 'ai',
+        scored: true,
+      });
+
+      await service.grade('chk-open', sent, 'dev-user');
+
+      expect(gradeOpen).toHaveBeenCalledTimes(1);
+      expect(gradeOpen).toHaveBeenCalledWith(
+        expect.objectContaining({ answer: 'a'.repeat(1000) }),
+      );
     });
   });
 });

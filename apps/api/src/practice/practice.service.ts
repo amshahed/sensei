@@ -15,6 +15,7 @@ import type {
 import { MasteryService, rankWeakest } from '../mastery/mastery.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StreakService } from '../streak/streak.service';
+import { singleAnswer } from '../common/answer-text';
 import {
   RecallGraderService,
   recallResult,
@@ -181,8 +182,10 @@ export class PracticeService {
   async answer(
     userId: string,
     sessionId: string,
-    { itemId, answer }: PracticeAnswerRequest,
+    { itemId, answer: rawAnswer }: PracticeAnswerRequest,
   ): Promise<PracticeResultDto> {
+    // Over the limit: a 400 before anything is read, graded or counted (H.2.f).
+    const answer = singleAnswer(rawAnswer);
     const session = await this.prisma.practiceSession.findUnique({
       where: { id: sessionId },
       select: { userId: true, itemIds: true },

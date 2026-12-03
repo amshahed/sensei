@@ -9,6 +9,7 @@ import { GradingService } from '../grading/grading.service';
 import { RecallGraderService } from '../recall/recall-grader.service';
 import { WritingEvalService } from '../writing-eval/writing-eval.service';
 import type { DueReviewItemDto } from '@sensei/types';
+import { ANSWER_TOO_LONG } from '../common/answer-text';
 
 function dueItem(itemId: string): DueReviewItemDto {
   return {
@@ -322,6 +323,63 @@ describe('ReviewsService', () => {
         service.grade('dev-user', 'nope', 'a'),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(recordCheckResult).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('an answer over the limit, and invisible characters (H.2.f)', () => {
+    const dog = {
+      id: 'ja:vocab:犬',
+      type: 'VOCAB',
+      display: 'いぬ',
+      reading: 'いぬ',
+      meaning: 'dog',
+      data: {},
+    };
+
+    beforeEach(() => {
+      itemFindUnique.mockResolvedValue(dog);
+      streakRecord.mockClear();
+    });
+
+    // R1 (P1)
+    it('refuses 1,001 characters before reading, grading or counting anything', async () => {
+      await expect(
+        service.grade('dev-user', dog.id, 'a'.repeat(1001)),
+      ).rejects.toThrow(new BadRequestException(ANSWER_TOO_LONG));
+
+      expect(itemFindUnique).not.toHaveBeenCalled();
+      expect(stateFindFirst).not.toHaveBeenCalled();
+      expect(gradeOpen).not.toHaveBeenCalled();
+      expect(recordCheckResult).not.toHaveBeenCalled();
+      expect(streakRecord).not.toHaveBeenCalled();
+    });
+
+    // R2 (P3): the brief's own example.
+    it('marks "dog" with control characters in it right, without the grader', async () => {
+      const result = await service.grade('dev-user', dog.id, 'dog\u0000\u0007');
+
+      expect(result).toMatchObject({ correct: true, scored: true });
+      expect(gradeOpen).not.toHaveBeenCalled();
+    });
+
+    // R3 (P4)
+    it('sends the grader a 1,000-character paraphrase as it is', async () => {
+      const paraphrase = 'raw fish '.repeat(111) + 'x';
+      expect([...paraphrase]).toHaveLength(1000);
+      gradeOpen.mockResolvedValue({
+        rating: 'Again',
+        correct: false,
+        gradedBy: 'ai',
+        scored: true,
+        feedback: '',
+      });
+
+      await service.grade('dev-user', dog.id, paraphrase);
+
+      expect(gradeOpen).toHaveBeenCalledTimes(1);
+      expect(gradeOpen).toHaveBeenCalledWith(
+        expect.objectContaining({ answer: paraphrase }),
+      );
     });
   });
 });
