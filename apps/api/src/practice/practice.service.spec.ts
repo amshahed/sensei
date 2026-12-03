@@ -10,6 +10,7 @@ import { RecallGraderService } from '../recall/recall-grader.service';
 import { WritingEvalService } from '../writing-eval/writing-eval.service';
 import { applyRating, emptyCard, serializeCard } from '../mastery/fsrs';
 import type { ItemMasteryDto } from '@sensei/types';
+import { ANSWER_TOO_LONG } from '../common/answer-text';
 
 const NOW = new Date('2026-11-04T12:00:00.000Z');
 const DAY = 86_400_000;
@@ -560,6 +561,40 @@ describe('PracticeService', () => {
       await expect(
         service.answer('u1', 'ps-1', { itemId: unquizzable.id, answer: 'x' }),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    // PR1 (H.2.f P1)
+    it('refuses 1,001 characters before reading, grading or counting anything (H.2.f)', async () => {
+      streakRecord.mockClear();
+
+      await expect(
+        service.answer('u1', 'ps-1', {
+          itemId: vocab.id,
+          answer: 'a'.repeat(1001),
+        }),
+      ).rejects.toThrow(new BadRequestException(ANSWER_TOO_LONG));
+
+      expect(sessionFindUnique).not.toHaveBeenCalled();
+      expect(itemFindUnique).not.toHaveBeenCalled();
+      expect(gradeOpen).not.toHaveBeenCalled();
+      expect(attemptCreateMany).not.toHaveBeenCalled();
+      expect(recordCheckResult).not.toHaveBeenCalled();
+      expect(streakRecord).not.toHaveBeenCalled();
+    });
+
+    // PR2 (H.2.f P3)
+    it('a listed meaning with a NUL in it counts at once (H.2.f)', async () => {
+      const result = await service.answer('u1', 'ps-1', {
+        itemId: vocab.id,
+        answer: 'su\u0000shi',
+      });
+
+      expect(result).toMatchObject({
+        correct: true,
+        scored: true,
+        counted: true,
+      });
+      expect(gradeOpen).not.toHaveBeenCalled();
     });
   });
 });

@@ -7,6 +7,7 @@ import { WritingEvalService } from '../writing-eval/writing-eval.service';
 import { Rating } from 'ts-fsrs';
 import { ratingFromLabel } from '../mastery/fsrs';
 import { exactMatch } from '../common/normalize-answer';
+import { singleAnswer } from '../common/answer-text';
 import { isOpenCheck } from './check-kind';
 
 export interface GradeOptions {
@@ -51,13 +52,17 @@ export class ChecksService {
    * (no `answer`) are AI-graded (#8) into a 4-level rating + feedback, which
    * flows into the same write-back path. The correct answer is revealed only in
    * the response, never on the lesson payload (see CheckDto).
+   *
+   * The answer's text comes first (H.2.f): one over the limit is a 400 before
+   * anything is read, graded or counted.
    */
   async grade(
     checkId: string,
-    answer: string,
+    rawAnswer: string,
     userId: string,
     opts: GradeOptions = {},
   ): Promise<CheckResultDto> {
+    const answer = singleAnswer(rawAnswer);
     const check = await this.prisma.check.findUnique({
       where: { id: checkId },
     });

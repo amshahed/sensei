@@ -19,6 +19,7 @@ import type {
 } from '@sensei/types';
 import type { Grade } from 'ts-fsrs';
 import { mapLimit } from '../common/map-limit';
+import { testAnswer } from '../common/answer-text';
 import { CurriculumService } from '../curriculum/curriculum.service';
 import { MasteryService } from '../mastery/mastery.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -251,7 +252,9 @@ export class AssessmentsService {
       async (itemId): Promise<GradedResult> => {
         const item = itemsById.get(itemId);
         const question = item ? recallQuestionFor(item) : null;
-        const answer = (answers.get(itemId) ?? '').trim();
+        // Cleaned and trimmed, and cut to the limit if it is over (H.2.f).
+        // Everything below, the kept-verdict comparison included, sees this.
+        const { text: answer, tooLong } = testAnswer(answers.get(itemId) ?? '');
         if (!question) {
           // The item was deleted or changed since the attempt started.
           return {
@@ -262,6 +265,22 @@ export class AssessmentsService {
             correctAnswer: '',
             scored: false,
             asked: false,
+            keep: false,
+            reused: false,
+          };
+        }
+        if (tooLong) {
+          // Over the limit (H.2.f): wrong and scored, like a blank answer, so
+          // the test can still be decided (I.4.d.b). Nothing reads it: no
+          // matcher, no grader, and it is never kept on the attempt.
+          return {
+            itemId,
+            prompt: question.prompt,
+            answer,
+            correct: false,
+            correctAnswer: question.expected,
+            scored: true,
+            asked: true,
             keep: false,
             reused: false,
           };

@@ -12,6 +12,7 @@ import {
 } from '../recall/recall-grader.service';
 import { recallQuestionFor } from '../recall/recall-question';
 import { StreakService } from '../streak/streak.service';
+import { singleAnswer } from '../common/answer-text';
 
 import { REVIEW_SESSION_CAP } from '../mastery/mastery.service';
 
@@ -36,13 +37,15 @@ export class ReviewsService {
    * Grade one review answer with the shared recall rules (same questions and
    * grading as Assessments and Practice), then write the result back into
    * FSRS + mastery (G.3 path, via MasteryService). Typed recall updates the
-   * `recall` breadcrumb.
+   * `recall` breadcrumb. An answer over the limit is a 400 before anything
+   * is read, graded or counted (H.2.f).
    */
   async grade(
     userId: string,
     itemId: string,
-    answer: string,
+    rawAnswer: string,
   ): Promise<ReviewResultDto> {
+    const answer = singleAnswer(rawAnswer);
     const item = await this.prisma.item.findUnique({ where: { id: itemId } });
     if (!item) {
       throw new NotFoundException(`Item not found: ${itemId}`);
