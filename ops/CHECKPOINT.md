@@ -21,7 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **PM picking the next server unit** (founder said "continue", 2026-12-03). It must touch none of #107's files (`gh pr view 107 --json files`), be provable on the server, and be small. If the PM hasn't written a brief yet, restart it. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
+2. **`answer-limits`** (H.2.f, brief `ops/work/answer-limits/brief.md`): G1 passed 2026-12-03. **Next: the Tech Lead writes `tech.md`.** If it isn't there, restart the Tech Lead. Constraints: none of #107's files (new HTTP tests in a new spec file), provable on the server. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -65,7 +65,9 @@ If a Mac session and the server run at the same time, each edits only its own un
 - **[PICKED 2026-12-01: unit `kanji-taught-reading`, brief at `ops/work/kanji-taught-reading/brief.md`, decision G.4.k. Widened to 21 of 41 kanji and the course outline.]** Placement asks for 食's reading with く(う) as the answer.
 - Lesson 20 won't republish until its passage drops と and の. The PM's view (2026-12-01): nothing a learner meets in it is wrong, so it stays live as it is.
 - A self-answering prompt with an English-lookalike answer isn't caught (Tester T2, Low).
-- A rare 12-second timeout marks a right paraphrase wrong. A writing answer of about 6,000 characters causes a 500. Kana differing only in punctuation is probably fixed by H.2.c, so confirm first. **Before real learners, bundle the two 500s:** the ~6,000-character writing answer, and a NUL byte in an answer (`chapter-test-retry/test.md` R6), which only a hand-built request can send.
+- **[PICKED 2026-12-03: unit `answer-limits`, brief at `ops/work/answer-limits/brief.md`, decision H.2.f.]** The two 500s: a long typed answer (wanakana overflows at about 3,500 characters) and a NUL byte (`chapter-test-retry/test.md` R6). The 12-second-timeout and kana-punctuation notes were stale (journal 2026-12-03).
+- **After #107 merges:** a mobile unit for `answer-limits`. It adds a 1,000-character limit on the four answer boxes, shows the server's reason on a refusal, and folds onboarding's free text into H.2.f.
+- 「」 around a typed answer doesn't match (`「ねこ」` vs `ねこ`). Minor; there's no evidence learners type it.
 - Watch `arigato` at Alpha: long vowels are taught, so it stays wrong (H.2.a).
 
 ## Live facts

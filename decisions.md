@@ -2260,3 +2260,39 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 - Classifying untaught okurigana readings as verbs by their ending.
 
 **Reverse:** Remove the `readings` block and re-run the kanji ingest, or apply the 20-row `UPDATE` in the tech plan's section 3.5. The code can stay: it then shows KANJIDIC2's first readings in hiragana.
+
+## Brief: answer-limits
+
+### H.2.f An answer is graded on its visible text, up to 1,000 characters, and nothing in an answer causes a server error (amends H.2, G.4.a, B.2 and I.4.d.a) (decided by Project Manager, 2026-12-03)
+
+**Decision:**
+1. **The limit is 1,000 characters** on every typed-answer surface: lesson checks, reviews, practice, chapter tests and skip-tests. Each letter, kana, kanji, space, punctuation mark or emoji counts as one. Spaces at either end and the characters in point 4 don't count.
+2. **A single answer over the limit is refused** (lesson check, review, practice item). The message says it's too long and gives the limit, and doesn't repeat the answer. Nothing is graded or counted, and the grader isn't asked.
+3. **In a chapter test or skip-test, an answer over the limit counts as wrong**, like a blank answer, without asking the grader. The rest of the test is graded and decided as usual. The result and the saved attempt keep only the first 1,000 characters of it.
+4. **Control characters are dropped** before anything else reads the answer. These are non-printing codes such as NUL; tab and line breaks are not included. So is a broken half of a two-part character (an unpaired surrogate). The answer is graded on its visible text.
+5. **An answer that isn't text is refused** on lesson checks and reviews, as practice and chapter tests already do. A missing answer is still a blank answer.
+6. **Unchanged:** every answer of 1,000 characters or fewer is graded exactly as before. Zero-width and other formatting characters, and quote brackets such as 「」, are not touched.
+
+**Why:**
+- On `main` (`24fa180`), the rōmaji-to-kana step crashes at about 3,500 characters of plain rōmaji. That gives a 500 on lesson typed checks and on reading questions everywhere. The old "about 6,000" (22a N4) was an overestimate.
+- A NUL byte makes a chapter test undecidable. The save fails with a 500 after every grader call is spent (`chapter-test-retry/test.md` R6).
+- A number or list as the answer gives a 500 on lesson checks and reviews.
+- No answer box or endpoint limits length, so a meaning or open answer of any size goes to the grader whole. That becomes paid once Blocker 9 is done.
+- The longest answer the course expects is 80 characters (lesson 120's self-introduction in kana, about 145 in rōmaji), across all 874 live checks.
+- 1,000 is far above any genuine answer and about 3.5 times below the crash.
+- Refusing a single answer costs a learner nothing, because reviews and practice already offer Skip on a refusal.
+- Refusing a whole chapter test would strand the learner on a Retry that can't succeed, so there the one answer is a miss. "Couldn't grade" is reserved for our outages (B.2.g), and under I.4.d.b it would hold the test open for good.
+- Dropping invisible characters, rather than refusing them, never asks a learner to fix something they can't see.
+
+**Rejected:**
+- A 500-character limit. A rōmaji self-introduction could get near it, and the lesson screen's refusal copy is misleading.
+- 3,000 or more: too close to the crash.
+- Only making the converter crash-proof. Any paste would still go to the grader and be stored.
+- Cutting an answer to the limit and grading the rest.
+- Counting a too-long single answer as a miss.
+- Refusing a whole chapter test.
+- Marking a too-long test answer "couldn't grade".
+- Refusing control characters with a 400 (R6's suggestion).
+- Fixing only the chapter-test save.
+
+**How to reverse:** Remove the limit and the character filter with a new entry. No data is migrated. Chapter tests saved meanwhile hold at most 1,000 characters of an over-long answer, and that is not restorable or needed. Full reasoning is in `ops/work/answer-limits/brief.md`.
