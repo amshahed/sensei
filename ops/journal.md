@@ -250,3 +250,12 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - Worktrees `answer-limits`, `test-answer-limits` and `test-al-main` were removed, and `feat/answer-limits` was deleted locally and on GitHub.
 - The finished PICKED lines (chapter-test-outage, kanji-taught-reading, answer-limits) were dropped from the checkpoint backlog. Their units hold the record.
 - **Next:** the founder's "continue" stands, so the PM picks the next server unit.
+
+## 2026-12-03: next server unit picked, `api-hardening` (Project Manager)
+
+- **Picked:** the production start fix plus the malformed-id guard, with the stale comment as housekeeping. Brief at `ops/work/api-hardening/brief.md`, decision **L.6.a**. Promises P1 to P4.
+- **`start:prod` confirmed on `2b53af9`:** compiling `tsconfig.build.json` into the scratchpad emits `src/main.js` and `prisma/seed.js`. `prisma/seed.ts` widens the compile root, so `node dist/main` can't find the entry. The README has no production build or start steps.
+- **Ids, read from the code:** every address id that goes straight to a lookup can 500 on a NUL (lessons, checks, reviews, practice sessions, chapter-test and placement attempts), and so can the practice drill's module or chapter id in the body (`practice.service.ts:268`). The other body ids are matched in memory and already give 400 or 404. The shared HTTP harness's in-memory database accepts NUL, so the 500 needs a real Postgres to show.
+- **Declined:** `answer-limits/test.md` F1 (NEL), as an accepted cost; it has no learner gain (L.6.a point 4). Not picked: the placement adjective-kanji gap (no taught kanji affected; CI catches it), the authoring gate gaps and the untaught-word warning (they matter only for the audio wave, so take them up when Blocker 2 clears), and everything marked "after #107".
+- **For the Lead:** after this unit, I see no server item worth a unit's cost until #107 merges or a founder blocker clears. Pause server units then.
+- **G1 (Lead), 2026-12-03: `api-hardening` passed** (L.6.a). The Lead agrees with the PM: once it merges, server units pause. Nothing else on the server backlog is worth a unit's cost until #107 merges or a founder blocker clears (2, 9 or 10).

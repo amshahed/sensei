@@ -2341,3 +2341,33 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 - A crash-proof converter instead of a limit.
 
 **How to reverse:** revert the PR. No data needs repair. Answers stored meanwhile are clean and at most 1,000 code points (H.2.f).
+
+## Brief: api-hardening
+
+### L.6.a Before the first deploy, the API starts with its production command, and a malformed id is refused, never a server error (amends L.6; extends H.2.f's no-server-error rule to ids) (decided by Project Manager, 2026-12-03)
+
+**Decision:**
+1. **The production start works, and the README says how.** Following the README's production steps on a fresh copy of the code builds the API, starts it with `start:prod`, and it serves learners as the development build does.
+2. **A malformed id is a client error, never a server error.** An id that contains a control character (a non-printing code such as NUL), in the request's address or its body, is refused:
+   - as a bad request (400) where Sensei checks the id itself;
+   - or, where the id is already matched in memory, with the 400 or "not found" (404) it gets today.
+   Nothing about the learner's data changes. Every real id, and every unknown id without control characters, behaves exactly as before.
+3. **The stale comment** at `assessments.service.ts:275` is corrected in the same pass (no behaviour change).
+4. **NEL (U+0085) in answers stays as H.2.g has it.** `answer-limits/test.md` F1 is declined as an accepted cost.
+
+**Why:**
+- On `main` (`2b53af9`), `start:prod` runs `node dist/main`, but the build writes `dist/src/main.js` because `prisma/seed.ts` widens the compile root (checked by compiling `tsconfig.build.json`). The first deploy would fail on its first command.
+- A NUL in an id is a 500 on `main` for reviews and checks (measured, `answer-limits/test.md` F5). The code shows the same for every id that goes straight to a lookup. Once deployed, a 500 should mean a real fault, and today anyone signed in can produce one at will.
+- A lone surrogate in an address id is already a 400, so 400 is the consistent answer for a malformed id.
+- Status codes that are already 4xx stay as they are, so the fix is only as large as the crash.
+- NEL: no keyboard types it, a browser paste almost never produces it, nothing crashes, and `main` behaves the same. Changing it would alter a grading rule and add a four-surface before-and-after to the test, for no learner gain.
+
+**Rejected:**
+- 404 for every malformed id: it hides a malformed request, and it differs from the existing lone-surrogate 400.
+- Dropping the control characters from an id and looking up the rest: the result could be a different real id. Answers drop them (H.2.f) because a learner meant the visible text, but an id has no "meant".
+- Refusing any request with a NUL anywhere in its body: it would break H.2.f for answers and touch onboarding (PR #107).
+- Fixing only the script without a README section: the first deploy would rediscover the build order.
+- A unit per item: three runs each for one-line changes.
+- Including NEL (see above).
+
+**How to reverse:** revert the PR. No data, schema or shared type changes. To take up NEL later, add a new entry amending H.2.g 1.1, with evidence of a learner answer that contains it. Full reasoning is in `ops/work/api-hardening/brief.md`.
