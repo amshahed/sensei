@@ -1451,5 +1451,337 @@ describe('AssessmentsService', () => {
         });
       });
     });
+
+    describe('answers over the limit, and invisible characters (H.2.f)', () => {
+      /** Grammar item m<n>, whose one listed meaning is "sense <n>". */
+      const m = (n: number) => ({
+        id: `m${n}`,
+        type: 'GRAMMAR',
+        display: `〜m${n}`,
+        reading: null,
+        meaning: `sense ${n}`,
+        data: {},
+      });
+      /** 山, asked by its reading (やま or サン). */
+      const yama = {
+        id: 'ja:kanji:山',
+        type: 'KANJI',
+        display: '山',
+        reading: 'サン',
+        meaning: 'mountain',
+        data: { on_readings: ['サン'], kun_readings: ['やま'] },
+      };
+      const ms = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, i) => m(from + i));
+      const ZZZ = 'zzz'; // not listed: the grader is asked, and it is down
+      const OWN = 'in my own words'; // the grader judges it right
+      const x = (n: number) => 'x'.repeat(n);
+      const codePoints = (s: string) => [...s].length;
+      const wellFormed = (s: string) =>
+        (s as string & { isWellFormed(): boolean }).isWellFormed();
+
+      /**
+       * An open attempt over `items`, all taught by l1, tracked as one row: a
+       * guarded `updateMany` merges into it and `findUnique` reads it back,
+       * so a pending save reaches the next submit.
+       */
+      const openAttempt = (items: Array<{ id: string }>, kind = 'SKIP') => {
+        lessonItemFindMany.mockImplementation(
+          ({ select }: { select: Record<string, unknown> }) =>
+            Promise.resolve(
+              'itemId' in select
+                ? items.map((i) => ({ lessonId: 'l1', itemId: i.id }))
+                : items.map((item) => ({ lessonId: 'l1', item })),
+            ),
+        );
+        itemFindMany.mockResolvedValue(items);
+        const row: Record<string, unknown> = attempt({
+          kind,
+          itemIds: items.map((i) => i.id),
+        });
+        attemptFindUnique.mockImplementation(() => Promise.resolve({ ...row }));
+        attemptUpdateMany.mockImplementation(
+          ({
+            where,
+            data,
+          }: {
+            where: { status?: string };
+            data: Record<string, unknown>;
+          }) => {
+            if (where.status !== undefined && row.status !== where.status) {
+              return Promise.resolve({ count: 0 });
+            }
+            Object.assign(row, data);
+            return Promise.resolve({ count: 1 });
+          },
+        );
+        return row;
+      };
+      /** The answers the grader was asked about. */
+      const asked = () =>
+        (gradeOpen.mock.calls as [{ answer: string }][]).map(([a]) => a.answer);
+      /** The stored items of the deciding write. */
+      const storedItems = (row: Record<string, unknown>) =>
+        (row.results as { items: Array<{ itemId: string; answer: string }> })
+          .items;
+      const storedAnswer = (row: Record<string, unknown>, itemId: string) =>
+        storedItems(row).find((i) => i.itemId === itemId)!.answer;
+      const pendingOf = (row: Record<string, unknown>) =>
+        (row.results as PendingResults).pending;
+      const undecided = (sent: ReturnType<typeof answers>) =>
+        expect(service.submit('u1', 'att-1', sent)).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+
+      beforeEach(() => {
+        // Only OWN reaches the AI: anything else meets the outage's
+        // exact-match fallback, which misses, so it is ungraded.
+        gradeOpen.mockImplementation(({ answer }: { answer: string }) =>
+          Promise.resolve(
+            answer === OWN || answer === PARAPHRASE
+              ? aiGrade(true)
+              : aiGrade(false, { gradedBy: 'fallback', rating: 'Again' }),
+          ),
+        );
+      });
+
+      // A1 (P2)
+      it('19 right and one meaning answer of 1,001: decided, that one wrong and stored at 1,000, never graded', async () => {
+        const row = openAttempt(ms(1, 20));
+        const res = await service.submit(
+          'u1',
+          'att-1',
+          answers({
+            ...Object.fromEntries(
+              ms(1, 19).map((i, n) => [i.id, `sense ${n + 1}`]),
+            ),
+            m20: x(1001),
+          }),
+        );
+
+        expect(res).toMatchObject({ passed: true, correct: 19, total: 20 });
+        const over = res.results.find((r) => r.itemId === 'm20')!;
+        expect(over).toEqual({
+          itemId: 'm20',
+          prompt: expect.stringContaining('〜m20') as string,
+          answer: x(1000),
+          correct: false,
+          correctAnswer: 'sense 20',
+          scored: true,
+        });
+        expect(gradeOpen).not.toHaveBeenCalled();
+        expect(storedAnswer(row, 'm20')).toBe(x(1000));
+        // Like any wrong answer: an Again, and it is one of the tested items.
+        expect(recordCheckResult).toHaveBeenCalledWith(
+          expect.objectContaining({ itemId: 'm20', correct: false }),
+        );
+      });
+
+      // A2 (P2)
+      it('an answer over the limit to a reading question never reaches the matcher or the grader', async () => {
+        const grade = jest.spyOn(RecallGraderService.prototype, 'grade');
+        try {
+          openAttempt([...ms(1, 19), yama]);
+          const res = await service.submit(
+            'u1',
+            'att-1',
+            answers({
+              ...Object.fromEntries(
+                ms(1, 19).map((i, n) => [i.id, `sense ${n + 1}`]),
+              ),
+              [yama.id]: 'a'.repeat(3600),
+            }),
+          );
+
+          expect(res).toMatchObject({ passed: true, correct: 19, total: 20 });
+          expect(res.results.find((r) => r.itemId === yama.id)).toMatchObject({
+            answer: 'a'.repeat(1000),
+            correct: false,
+            scored: true,
+          });
+          const graded = grade.mock.calls.map(([, answer]) => answer);
+          expect(graded).toHaveLength(19);
+          expect(graded.every((a) => a.startsWith('sense'))).toBe(true);
+          expect(gradeOpen).not.toHaveBeenCalled();
+        } finally {
+          grade.mockRestore();
+        }
+      });
+
+      // A3 (P2): the case that pins "scored wrong, never ungraded".
+      it('12 right, 4 wrong, 1 over the limit and 3 ungraded fails: wrong, so the test can be decided', async () => {
+        openAttempt(ms(1, 20));
+        const sent = answers(
+          Object.fromEntries(
+            ms(1, 20).map((i, n) => [
+              i.id,
+              n < 12 ? `sense ${n + 1}` : n < 16 ? '' : n < 17 ? x(1001) : ZZZ,
+            ]),
+          ),
+        );
+
+        // (12 + 3) / 20 is 75% even if every ungraded answer were right.
+        // Counted as ungraded, it would be (12 + 4) / 20 = 80%: no result.
+        const res = await service.submit('u1', 'att-1', sent);
+
+        expect(res).toMatchObject({ passed: false, correct: 12, total: 17 });
+        expect(res.results.find((r) => r.itemId === 'm17')).toMatchObject({
+          correct: false,
+          scored: true,
+        });
+        expect(asked()).toEqual([ZZZ, ZZZ, ZZZ]);
+      });
+
+      // A4 (P2)
+      it('answers of about 3,600 and 6,000 in one test: both wrong, both stored at 1,000', async () => {
+        const row = openAttempt(ms(1, 20));
+        const res = await service.submit(
+          'u1',
+          'att-1',
+          answers({
+            ...Object.fromEntries(
+              ms(1, 18).map((i, n) => [i.id, `sense ${n + 1}`]),
+            ),
+            m19: 'a'.repeat(3600),
+            m20: '😀'.repeat(6000),
+          }),
+        );
+
+        expect(res).toMatchObject({ passed: true, correct: 18, total: 20 });
+        for (const id of ['m19', 'm20']) {
+          const r = res.results.find((i) => i.itemId === id)!;
+          expect(r).toMatchObject({ correct: false, scored: true });
+          expect(codePoints(r.answer)).toBe(1000);
+          expect(codePoints(storedAnswer(row, id))).toBe(1000);
+        }
+        expect(storedAnswer(row, 'm20')).toBe('😀'.repeat(1000));
+        expect(gradeOpen).not.toHaveBeenCalled();
+      });
+
+      // A5 (P3, I.4.d.d)
+      it('a paraphrase with a NUL is kept cleaned, and a Retry with or without the NUL reuses it', async () => {
+        // 12 listed, 1 paraphrase, 4 blanks, 3 ungraded: 13 of 20, 16 at best.
+        const body = (paraphrase: string) =>
+          answers(
+            Object.fromEntries(
+              ms(1, 20).map((i, n) => [
+                i.id,
+                n < 12
+                  ? `sense ${n + 1}`
+                  : n === 12
+                    ? paraphrase
+                    : n < 17
+                      ? ''
+                      : ZZZ,
+              ]),
+            ),
+          );
+        const withNul = body(`${OWN}\u0000`);
+
+        const row = openAttempt(ms(1, 20));
+        await undecided(withNul);
+        expect(pendingOf(row)).toEqual([
+          expect.objectContaining({ itemId: 'm13', answer: OWN }),
+        ]);
+        expect(JSON.stringify(row.results)).not.toContain('\\u0000');
+        expect(asked().filter((a) => a === OWN)).toHaveLength(1);
+
+        // The identical raw body: the kept verdict is reused.
+        await undecided(withNul);
+        expect(asked().filter((a) => a === OWN)).toHaveLength(1);
+
+        // A fresh attempt: kept with the NUL, then sent without it.
+        gradeOpen.mockClear();
+        const fresh = openAttempt(ms(1, 20));
+        await undecided(withNul);
+        expect(pendingOf(fresh)).toHaveLength(1);
+        await undecided(body(OWN));
+        expect(asked().filter((a) => a === OWN)).toHaveLength(1);
+      });
+
+      // A6 (P2)
+      it('an answer over the limit is never kept on an undecided attempt', async () => {
+        // 12 listed, 1 paraphrase, 1 over the limit, 3 blanks, 3 ungraded.
+        // Were it graded, the AI would judge the long one, and so keep it.
+        gradeOpen.mockImplementation(({ answer }: { answer: string }) =>
+          Promise.resolve(
+            answer === OWN
+              ? aiGrade(true)
+              : answer.startsWith('x')
+                ? aiGrade(false)
+                : aiGrade(false, { gradedBy: 'fallback', rating: 'Again' }),
+          ),
+        );
+        const row = openAttempt(ms(1, 20));
+        await undecided(
+          answers(
+            Object.fromEntries(
+              ms(1, 20).map((i, n) => [
+                i.id,
+                n < 12
+                  ? `sense ${n + 1}`
+                  : n === 12
+                    ? OWN
+                    : n === 13
+                      ? x(1001)
+                      : n < 17
+                        ? ''
+                        : ZZZ,
+              ]),
+            ),
+          ),
+        );
+
+        expect(pendingOf(row).map((g) => g.itemId)).toEqual(['m13']);
+      });
+
+      // A7 (P3)
+      it('a lone surrogate in a meaning answer: the grader gets the text without it, and the stored answer is well-formed', async () => {
+        const row = openAttempt(ms(1, 20));
+        const res = await service.submit(
+          'u1',
+          'att-1',
+          answers({
+            ...Object.fromEntries(
+              ms(1, 19).map((i, n) => [i.id, `sense ${n + 1}`]),
+            ),
+            m20: 'do it\udc00, please\ud800',
+          }),
+        );
+
+        expect(asked()).toEqual([PARAPHRASE]);
+        expect(res).toMatchObject({ passed: true, correct: 20, total: 20 });
+        const stored = storedAnswer(row, 'm20');
+        expect(stored).toBe(PARAPHRASE);
+        expect(wellFormed(stored)).toBe(true);
+      });
+
+      // A8 (P2)
+      it('an answer over the limit to a question that vanished is stored cut to 1,000, counting neither way', async () => {
+        const row = openAttempt(ms(1, 20));
+        itemFindMany.mockResolvedValue(ms(1, 19)); // m20 deleted since start
+        const res = await service.submit(
+          'u1',
+          'att-1',
+          answers({
+            ...Object.fromEntries(
+              ms(1, 19).map((i, n) => [i.id, `sense ${n + 1}`]),
+            ),
+            m20: x(1001),
+          }),
+        );
+
+        expect(res).toMatchObject({ passed: true, correct: 19, total: 19 });
+        expect(res.results.find((r) => r.itemId === 'm20')).toEqual({
+          itemId: 'm20',
+          prompt: '',
+          answer: x(1000),
+          correct: false,
+          correctAnswer: '',
+          scored: false,
+        });
+        expect(storedAnswer(row, 'm20')).toBe(x(1000));
+      });
+    });
   });
 });
