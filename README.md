@@ -22,7 +22,7 @@ Tooling: **pnpm workspaces + Turborepo**. ORM: **Prisma**. See decisions §L for
 
 ## Prerequisites
 
-- Node >= 20 (repo currently developed on Node 25)
+- Node >= 22.13 (CI uses Node 22)
 - `pnpm` (`npm i -g pnpm`)
 - A Postgres database with the `pgvector` extension (Neon recommended) — for anything beyond `/health`
 
@@ -62,6 +62,23 @@ curl http://localhost:3000/lessons/the-five-vowels
 
 > No DB configured? The app still boots and `/health` works (Prisma connects
 > lazily); only DB-backed routes like `/lessons/:id` require `DATABASE_URL`.
+
+## Production build and start (API)
+
+From the repo root, on a fresh copy:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @sensei/types build     # the API compiles and runs against the shared types' build
+pnpm --filter api prisma:generate     # the Prisma client the API is compiled against
+pnpm --filter api build               # apps/api/src → apps/api/dist
+pnpm --filter api start:prod          # node dist/main, run from apps/api
+```
+
+- The database must already be migrated (`prisma:deploy`, in Database above).
+- Configuration comes from the environment, or from `apps/api/.env` if present, because `start:prod` runs in `apps/api`. Every variable is listed in [`apps/api/.env.example`](apps/api/.env.example); the main ones are `DATABASE_URL`, `PORT` (default 3000), `CORS_ORIGIN` and `GEMINI_API_KEY`.
+- **Set `CLERK_SECRET_KEY` (or `CLERK_JWT_KEY`) on any API that others can reach.** Without either, the API runs in dev-stub mode: no sign-in, and anyone can act as any user through the `x-dev-user-id` header.
+- Check it is up: `curl http://localhost:3000/health`.
 
 ## Deployment (HITL — accounts required)
 

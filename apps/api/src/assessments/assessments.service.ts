@@ -272,7 +272,9 @@ export class AssessmentsService {
         if (tooLong) {
           // Over the limit (H.2.f): wrong and scored, like a blank answer, so
           // the test can still be decided (I.4.d.b). Nothing reads it: no
-          // matcher, no grader, and it is never kept on the attempt.
+          // matcher, no grader. It is never kept as a pending verdict
+          // (I.4.d.d), and the decided attempt stores it cut to its first
+          // 1,000 characters (code points).
           return {
             itemId,
             prompt: question.prompt,

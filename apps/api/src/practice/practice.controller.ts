@@ -15,6 +15,7 @@ import type {
   PracticeStartRequest,
 } from '@sensei/types';
 import { CurrentUserId } from '../auth/current-user.decorator';
+import { assertWellFormedId } from '../common/request-id';
 import { PracticeService } from './practice.service';
 
 const ITEM_TYPES: readonly ItemType[] = ['KANA', 'VOCAB', 'KANJI', 'GRAMMAR'];
@@ -68,6 +69,9 @@ export class PracticeController {
         'Body must be { "scope": { "kind": "weakest" } | { "kind": "module" | "chapter", "id": string }, "types"?: ItemType[] }.',
       );
     }
+    if (body.scope.kind !== 'weakest') {
+      assertWellFormedId(body.scope.id, 'scope.id');
+    }
     return this.practice.start(userId, {
       scope:
         body.scope.kind === 'weakest'
@@ -89,6 +93,7 @@ export class PracticeController {
         'Body must be { "itemId": string, "answer": string }.',
       );
     }
+    assertWellFormedId(body.itemId, 'itemId');
     return this.practice.answer(userId, sessionId, body);
   }
 }

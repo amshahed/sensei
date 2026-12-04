@@ -11,6 +11,7 @@ import type {
   AssessmentSubmitRequest,
 } from '@sensei/types';
 import { CurrentUserId } from '../auth/current-user.decorator';
+import { assertWellFormedId } from '../common/request-id';
 import { AssessmentsService } from './assessments.service';
 
 function isSubmitRequest(body: unknown): body is AssessmentSubmitRequest {
@@ -54,6 +55,9 @@ export class AssessmentsController {
         'Body must be { "answers": [{ "itemId": string, "answer": string }] }.',
       );
     }
+    body.answers.forEach((a, i) =>
+      assertWellFormedId(a.itemId, `answers[${i}].itemId`),
+    );
     return this.assessments.submit(userId, attemptId, body);
   }
 }

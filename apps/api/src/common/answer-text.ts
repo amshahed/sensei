@@ -40,6 +40,20 @@ export function answerText(raw: string): string {
   return raw.replace(DROPPED_CONTROLS, '').replace(LONE_SURROGATE, '').trim();
 }
 
+/** Non-global copies of the two patterns, so `.test` keeps no `lastIndex`. */
+const HAS_DROPPED_CONTROL = new RegExp(DROPPED_CONTROLS.source, 'u');
+const HAS_LONE_SURROGATE = new RegExp(LONE_SURROGATE.source, 'u');
+
+/**
+ * Whether `text` holds a character {@link answerText} drops: a control
+ * character that isn't whitespace, or half of a surrogate pair on its own. An
+ * id with one is malformed (L.6.b): no real id has one, and NUL or a lone
+ * surrogate makes a database lookup fail.
+ */
+export function hasDroppedCharacter(text: string): boolean {
+  return HAS_DROPPED_CONTROL.test(text) || HAS_LONE_SURROGATE.test(text);
+}
+
 /**
  * The UTF-16 length of `text`'s first {@link ANSWER_MAX_CHARS} code points,
  * or `text.length` when it has no more than that. A code point is one or two

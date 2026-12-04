@@ -5,6 +5,7 @@ import {
   ANSWER_TOO_LONG,
   answerText,
   exceedsAnswerLimit,
+  hasDroppedCharacter,
   singleAnswer,
   testAnswer,
 } from './answer-text';
@@ -136,6 +137,37 @@ describe('answerText (H.2.f, H.2.g)', () => {
   it('an answer of only control characters is blank', () => {
     expect(answerText('\u0000\u0001')).toBe('');
     expect(answerText(' \u0000 \u007f ')).toBe('');
+  });
+});
+
+describe('hasDroppedCharacter (L.6.b)', () => {
+  // A1
+  it('is true exactly when answerText would drop something, on every UTF-16 unit', () => {
+    const disagree: string[] = [];
+    for (let unit = 0; unit <= 0xffff; unit++) {
+      const s = `x${String.fromCharCode(unit)}x`;
+      if (hasDroppedCharacter(s) !== (answerText(s) !== s)) {
+        disagree.push(unit.toString(16));
+      }
+    }
+    expect(disagree).toEqual([]);
+  });
+
+  // A1
+  it.each([
+    ['an emoji', '😀'],
+    ['U+10000', '\u{10000}'],
+    ['U+10FFFF', '\u{10FFFF}'],
+  ])('is false for %s, a valid pair', (_name, pair) => {
+    expect(hasDroppedCharacter(`x${pair}x`)).toBe(false);
+  });
+
+  // A2
+  it('keeps no state between calls', () => {
+    for (const s of ['a\u0000b', 'a\ud800b']) {
+      expect(hasDroppedCharacter(s)).toBe(true);
+      expect(hasDroppedCharacter(s)).toBe(true);
+    }
   });
 });
 
