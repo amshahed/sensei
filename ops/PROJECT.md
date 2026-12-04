@@ -116,6 +116,10 @@ Never sign up or sign in through Clerk during an alpha run. The real sign-in wal
 - `gh pr merge --delete-branch` on a parent auto-closes children still targeting it. Retarget first with `gh pr edit <child> --base main`.
 - After a parent lands, replay children with `git rebase --onto origin/main <old-parent-sha> <branch>`. A plain rebase double-applies merged commits.
 
+**Build**
+- The API's build entry is `apps/api/dist/main.js` (since `api-hardening`, L.6.b). Older test records say `dist/src/main.js`. `tsconfig.build.json` pins `rootDir: ./src` and keeps `tsBuildInfoFile` inside `dist`: moved outside, it survives `deleteOutDir` and every later build silently emits nothing. Production steps are in the README.
+- The server's `gh` token has no `workflow` scope, so a commit touching `.github/workflows/` can't be pushed from the server (Blocker 15).
+
 **Machine**
 - **Git identity.** The server had none, so commits failed. Since 2026-11-28 the server repo has a repo-local `user.name` and `user.email`, copied from the Mac's commits; worktrees share it. The private store's clone `~/.sensei-state` needed the same, or `state.mjs push` fails at commit. Any fresh clone needs it before its first commit.
 - `expo start --ios` exited on its own `osascript` call to System Events and took Metro with it. Use `expo start --offline`, then open `exp://127.0.0.1:8081` with the simulator tool's `open_url`.

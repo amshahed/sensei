@@ -1,6 +1,6 @@
 # Checkpoint
 
-Last updated: 2026-12-03 by the Lead (server session).
+Last updated: 2026-12-04 by the Lead (server session).
 
 Resume point for any session. Overwritten, never appended. Details live in `ops/journal.md` and `ops/work/`.
 
@@ -11,7 +11,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
 ## State
 
 - **108 of 120 lessons are live** (17 chapters, 874 checks). Only the 12 audio lessons remain, and they wait for Azure (Blocker 2). The PM reviewed every wave (`ops/work/22c-full-batch/`).
-- Merged since 2026-11-16, each with a Tester PASS: **#128 `answer-limits`** (2026-12-03, `8018bdd`: no answer crashes Sensei; 1,000-character limit, control characters dropped, non-text refused; H.2.f, H.2.g), **#123 `kanji-taught-reading`** (2026-12-01, `9861f7f`, live data applied: placement and the outline use each kanji's taught reading; G.4.k, G.4.l), **#119 `chapter-test-retry`** (2026-12-01, `2589ba4`: a Retry grades only unjudged answers, so free-tier chapter tests decide; I.4.d.d), **#115 `chapter-test-outage`** (2026-12-01, `972555e`: an outage never decides a chapter test or skip-test, I.4.d.b and I.4.d.c), #82 `authoring-hardening`, #91 `open-check-followup`, #95 `authoring-polish`, #99 `grading-fallback-honesty` (B5) and **#112 `exact-meaning-grading`** (2026-11-28, `8470662`). With #112, a typed listed meaning is marked right without the grader in reviews, practice, chapter tests and skip-tests (G.4.h to G.4.j).
+- Merged since 2026-11-16, each with a Tester PASS: **#133 `api-hardening`** (2026-12-04, `8d64a74`: `start:prod` works and the README has production steps; a malformed id gets a 400, never a 500; L.6.a, L.6.b), **#128 `answer-limits`** (2026-12-03, `8018bdd`: no answer crashes Sensei; 1,000-character limit, control characters dropped, non-text refused; H.2.f, H.2.g), **#123 `kanji-taught-reading`** (2026-12-01, `9861f7f`, live data applied: placement and the outline use each kanji's taught reading; G.4.k, G.4.l), **#119 `chapter-test-retry`** (2026-12-01, `2589ba4`: a Retry grades only unjudged answers, so free-tier chapter tests decide; I.4.d.d), **#115 `chapter-test-outage`** (2026-12-01, `972555e`: an outage never decides a chapter test or skip-test, I.4.d.b and I.4.d.c), #82 `authoring-hardening`, #91 `open-check-followup`, #95 `authoring-polish`, #99 `grading-fallback-honesty` (B5) and **#112 `exact-meaning-grading`** (2026-11-28, `8470662`). With #112, a typed listed meaning is marked right without the grader in reviews, practice, chapter tests and skip-tests (G.4.h to G.4.j).
 - One code PR is open (#107). Server units run beside it only if they touch none of its files (Lead ruling 2026-11-28, in the journal).
 
 ## Next actions
@@ -21,7 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **`api-hardening`** (L.6.a, L.6.b; `ops/work/api-hardening/`): **PR #133**, head `5c9ea09`, CI green, `dev.md` written. **Next: a fresh Tester** against `tech.md` section 6, with a fresh-clone README run (two builds in a row) and real-Postgres runs on `test-open-check-followup` only. If there's no `test.md`, restart it. Then G3, the merge, and the `ops/PROJECT.md` gotcha (tech.md 10.9). The CI step waits on Blocker 15 (commit `333cf16`, local branch `feat/api-hardening-ci`). **After this unit, pause server units** (PM and Lead agree, 2026-12-03). Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
+2. **Server units are paused** (PM and Lead, 2026-12-04, after #133). Nothing left on the server backlog is worth a unit of the founder's Pro usage until #107 merges or a founder blocker clears (2, 9 or 10). Resume only on one of those, or if the founder asks. Blocker 15 then lets the Lead land the parked CI step (`333cf16`, local branch `feat/api-hardening-ci`) as a small PR.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -42,7 +42,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 | What | Where | State |
 |---|---|---|
 | `feat/age-confirmation` | Server worktree `.claude/worktrees/age-confirmation`, PR #107 | Half 1 PASS; half 2 needs the Mac |
-| `feat/api-hardening` | Server worktree `.claude/worktrees/api-hardening`, PR #133 | Tester verifying `5c9ea09`. Keep local branch `feat/api-hardening-ci` (`333cf16`) until Blocker 15 |
+| `feat/api-hardening-ci` | Local branch, commit `333cf16` (CI checks `apps/api/dist/main.js`) | Waits on Blocker 15; cherry-pick onto a branch from `main` |
 | Tester worktree (#107) | Server `.claude/worktrees/test-age-confirmation`, detached at `4c75871` | Kept for a re-run; remove after merge |
 | Old worktrees (Mac only) | `wt-14`, `wt-grading`, `wt-22a`, `wt-22b`, `test-66` to `test-78`, `authoring-hardening` | Merged work; safe to clean up |
 | Throwaway Neon branches | `test-78-check-explanation` (`br-red-forest-baxm7pzr`), `test-open-check-followup` (`br-winter-poetry-baq6sbs4`), `test-age-confirmation` (`br-red-mud-batele3k`) | Deleting needs the founder's yes (Blocker 11) |
@@ -65,10 +65,8 @@ If a Mac session and the server run at the same time, each edits only its own un
 - Lesson 20 won't republish until its passage drops と and の. The PM's view (2026-12-01): nothing a learner meets in it is wrong, so it stays live as it is.
 - A self-answering prompt with an English-lookalike answer isn't caught (Tester T2, Low).
 - **After #107 merges:** a mobile unit for `answer-limits`. It adds a 1,000-character limit on the four answer boxes, shows the server's reason on a refusal, and folds onboarding's free text into H.2.f.
-- **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a.]** **Before any deploy (Blocker 4):** `start:prod` runs `node dist/main`, but the Developer reports `nest build` writes `dist/src/main.js`, so `pnpm start:prod` would fail (`answer-limits/dev.md`). Confirm, then fix it.
-- **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a.]** A NUL in a URL id (`/reviews/:itemId`, `/checks/:id`, `/assessments/:id/submit`) gives a 500 at the database lookup; a lone surrogate there is already a 400 (`answer-limits/test.md` F5). Low: hand-built requests only. One id guard fixes it.
-- **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a. F4 only; F1 (NEL) declined as an accepted cost in L.6.a.]** `answer-limits/test.md` F1: NEL (U+0085) is never trimmed, so a right reading or kana answer with NEL at either end is marked wrong (same as before; no keyboard types it). It is a one-line rule change to H.2.g. F4: a comment at `assessments.service.ts:275` says the over-limit answer is never kept, but its first 1,000 characters are stored.
 - A chapter-test answer with a clean itemId that isn't on the attempt is accepted, and the attempt is decided (as on `main`; `api-hardening/dev.md` code review). Low.
+- **With the deploy unit (Blocker 4):** `api-hardening/test.md` F2 (Express's lone-surrogate 400 echoes the raw id; same on `main`), F3 (README line 72 says the API runs against the shared types build, but they're only needed to compile), and F4 (the `http-app.ts:325-329` comment names the wrong error codes; test-only). NEL in answers was declined (L.6.a).
 - 「」 around a typed answer doesn't match (`「ねこ」` vs `ねこ`). Minor; there's no evidence learners type it.
 - Watch `arigato` at Alpha: long vowels are taught, so it stays wrong (H.2.a).
 
