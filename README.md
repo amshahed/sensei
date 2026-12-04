@@ -76,7 +76,7 @@ pnpm --filter api start:prod          # node dist/main, run from apps/api
 ```
 
 - The database must already be migrated (`prisma:deploy`, in Database above).
-- Configuration comes from the environment, or from `apps/api/.env` if present, because `start:prod` runs in `apps/api`. The variables are listed in [`apps/api/.env.example`](apps/api/.env.example): `DATABASE_URL`, `PORT` (default 3000), `CORS_ORIGIN`, `GEMINI_API_KEY`.
+- Configuration comes from the environment, or from `apps/api/.env` if present, because `start:prod` runs in `apps/api`. Every variable is listed in [`apps/api/.env.example`](apps/api/.env.example); the main ones are `DATABASE_URL`, `PORT` (default 3000), `CORS_ORIGIN` and `GEMINI_API_KEY`.
 - **Set `CLERK_SECRET_KEY` (or `CLERK_JWT_KEY`) on any API that others can reach.** Without either, the API runs in dev-stub mode: no sign-in, and anyone can act as any user through the `x-dev-user-id` header.
 - Check it is up: `curl http://localhost:3000/health`.
 
