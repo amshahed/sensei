@@ -21,7 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **`api-hardening`** (L.6.a, L.6.b; `ops/work/api-hardening/`): G1 and G2 passed 2026-12-04. It fixes the build output so `start:prod` works, adds README production steps, refuses malformed ids with 400 (a global route-param pipe plus five body ids), and fixes the F4 comment. **Next: the Developer implements `tech.md` section 10** in worktree `.claude/worktrees/api-hardening`, branch `feat/api-hardening`, and writes `dev.md`. If there's no `dev.md` and no PR, restart the Developer from the branch's commits. Then a fresh Tester, merge, and the `ops/PROJECT.md` gotcha (tech.md 10.9). **After this unit, pause server units** (PM and Lead agree, 2026-12-03). Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
+2. **`api-hardening`** (L.6.a, L.6.b; `ops/work/api-hardening/`): **PR #133**, head `5c9ea09`, CI green, `dev.md` written. **Next: a fresh Tester** against `tech.md` section 6, with a fresh-clone README run (two builds in a row) and real-Postgres runs on `test-open-check-followup` only. If there's no `test.md`, restart it. Then G3, the merge, and the `ops/PROJECT.md` gotcha (tech.md 10.9). The CI step waits on Blocker 15 (commit `333cf16`, local branch `feat/api-hardening-ci`). **After this unit, pause server units** (PM and Lead agree, 2026-12-03). Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -42,7 +42,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 | What | Where | State |
 |---|---|---|
 | `feat/age-confirmation` | Server worktree `.claude/worktrees/age-confirmation`, PR #107 | Half 1 PASS; half 2 needs the Mac |
-| `feat/api-hardening` | Server worktree `.claude/worktrees/api-hardening` | Developer implementing (G2 passed) |
+| `feat/api-hardening` | Server worktree `.claude/worktrees/api-hardening`, PR #133 | Tester verifying `5c9ea09`. Keep local branch `feat/api-hardening-ci` (`333cf16`) until Blocker 15 |
 | Tester worktree (#107) | Server `.claude/worktrees/test-age-confirmation`, detached at `4c75871` | Kept for a re-run; remove after merge |
 | Old worktrees (Mac only) | `wt-14`, `wt-grading`, `wt-22a`, `wt-22b`, `test-66` to `test-78`, `authoring-hardening` | Merged work; safe to clean up |
 | Throwaway Neon branches | `test-78-check-explanation` (`br-red-forest-baxm7pzr`), `test-open-check-followup` (`br-winter-poetry-baq6sbs4`), `test-age-confirmation` (`br-red-mud-batele3k`) | Deleting needs the founder's yes (Blocker 11) |
@@ -68,6 +68,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 - **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a.]** **Before any deploy (Blocker 4):** `start:prod` runs `node dist/main`, but the Developer reports `nest build` writes `dist/src/main.js`, so `pnpm start:prod` would fail (`answer-limits/dev.md`). Confirm, then fix it.
 - **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a.]** A NUL in a URL id (`/reviews/:itemId`, `/checks/:id`, `/assessments/:id/submit`) gives a 500 at the database lookup; a lone surrogate there is already a 400 (`answer-limits/test.md` F5). Low: hand-built requests only. One id guard fixes it.
 - **[PICKED 2026-12-03: unit `api-hardening`, brief at `ops/work/api-hardening/brief.md`, decision L.6.a. F4 only; F1 (NEL) declined as an accepted cost in L.6.a.]** `answer-limits/test.md` F1: NEL (U+0085) is never trimmed, so a right reading or kana answer with NEL at either end is marked wrong (same as before; no keyboard types it). It is a one-line rule change to H.2.g. F4: a comment at `assessments.service.ts:275` says the over-limit answer is never kept, but its first 1,000 characters are stored.
+- A chapter-test answer with a clean itemId that isn't on the attempt is accepted, and the attempt is decided (as on `main`; `api-hardening/dev.md` code review). Low.
 - 「」 around a typed answer doesn't match (`「ねこ」` vs `ねこ`). Minor; there's no evidence learners type it.
 - Watch `arigato` at Alpha: long vowels are taught, so it stays wrong (H.2.a).
 

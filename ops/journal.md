@@ -276,3 +276,10 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
   - the plan refuses every malformed id with 400 rather than keeping in-memory 404s (L.6.b point 6).
 - 2026-12-04, 02:32: **auto-resume worked end to end for the first time.** The watcher saw the real limit message at 23:12 (reset 2:30am), waited, and typed the resume prompt at 02:32. The Tech Lead had been cut off mid-plan with nothing on disk. The Lead resumed that same agent, which finished from its saved transcript.
 - **G2 (Lead), 2026-12-04: `api-hardening` passed** (`tech.md`, L.6.b). The build fix was tested in the scratchpad: byte-identical JS, `dist/main.js`, and `deleteOutDir` rules out a stale `dist/src/main.js`. The Lead accepts one 400 for every malformed id (section 1.5): it is within P2 and P3, and the brief's in-memory-404 premise was wrong for the chapter-test itemId (201 today) and for placement (409).
+
+## 2026-12-04: api-hardening PR #133 (Developer)
+
+- PR #133, head `5c9ea09`, CI green. The API has 72 suites and 1,986 tests (`main`: 70 and 1,873). H6 against `main`'s wiring: every P2 and P3 case fails, and P4 passes. The trial merge with #107's `4c75871` is clean (75 suites and 2,009 tests). Two builds in a row, then `start:prod`, `start:dev` and `start:debug` each boot.
+- **Deviation 1 (Lead approved mid-task):** `tsBuildInfoFile` goes back into `dist`. With tech.md's explicit `rootDir`, the build-info file landed outside `dist`, survived `deleteOutDir`, and every later build emitted nothing.
+- **Deviation 2:** the CI step can't be pushed, because the server's `gh` token lacks the `workflow` scope. It is parked as `333cf16` on local branch `feat/api-hardening-ci` and recorded as **Blocker 15**. The Developer didn't work around the refusal, which is right.
+- Code review: two fixes (the harness checks `where` on every method, and the README points to `.env.example`). One pushback, a clean unknown itemId on a chapter test, which went to the PM backlog as Low.
