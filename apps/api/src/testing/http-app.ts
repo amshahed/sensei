@@ -324,24 +324,23 @@ export function memoryPrisma({
 
   // A lookup fails on a real database too: Postgres refuses NUL in a `where`
   // (22021, invalid byte sequence), and Prisma refuses a lone surrogate before
-  // Postgres sees it (InvalidArg). Either is a 500, so every read here
-  // rejects the same way. U+0001 and the other controls read as no row, as
-  // on Postgres.
+  // Postgres sees it (InvalidArg). Either is a 500, so every method here that
+  // is given a `where` (reads, upserts, updates) rejects the same way. U+0001
+  // and the other controls read as no row, as on Postgres.
   for (const model of Object.values(fake)) {
     if (model === null || typeof model !== 'object') continue;
     const methods = model as Record<
       string,
       (args?: { where?: unknown }) => Promise<unknown>
     >;
-    for (const [name, read] of Object.entries(methods)) {
-      if (!name.startsWith('find')) continue;
+    for (const [name, run] of Object.entries(methods)) {
       methods[name] = (args) => {
         try {
           assertPostgresText(args?.where);
         } catch (err) {
           return Promise.reject(err as Error);
         }
-        return read(args);
+        return run(args);
       };
     }
   }
