@@ -11,6 +11,7 @@ import type {
   RelocateRequest,
 } from '@sensei/types';
 import { CurrentUserId } from '../auth/current-user.decorator';
+import { assertWellFormedId } from '../common/request-id';
 import { CurriculumService } from './curriculum.service';
 
 @Controller('curriculum')
@@ -47,6 +48,7 @@ export class CurriculumController {
         'Body must be { "chapterId": string | null }.',
       );
     }
+    if (chapterId !== null) assertWellFormedId(chapterId, 'chapterId');
     return this.curriculum.relocate(userId, chapterId);
   }
 }

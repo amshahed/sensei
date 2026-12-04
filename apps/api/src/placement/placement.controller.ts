@@ -12,6 +12,7 @@ import type {
   PlacementStartDto,
 } from '@sensei/types';
 import { CurrentUserId } from '../auth/current-user.decorator';
+import { assertWellFormedId } from '../common/request-id';
 import { PlacementService } from './placement.service';
 
 export function isAnswerRequest(body: unknown): body is PlacementAnswerRequest {
@@ -53,6 +54,7 @@ export class PlacementController {
         'Body must be { "itemId": string, "choices": string[] | null }.',
       );
     }
+    assertWellFormedId(body.itemId, 'itemId');
     return this.placement.answer(userId, attemptId, body);
   }
 }
