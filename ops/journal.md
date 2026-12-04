@@ -283,3 +283,18 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - **Deviation 1 (Lead approved mid-task):** `tsBuildInfoFile` goes back into `dist`. With tech.md's explicit `rootDir`, the build-info file landed outside `dist`, survived `deleteOutDir`, and every later build emitted nothing.
 - **Deviation 2:** the CI step can't be pushed, because the server's `gh` token lacks the `workflow` scope. It is parked as `333cf16` on local branch `feat/api-hardening-ci` and recorded as **Blocker 15**. The Developer didn't work around the refusal, which is right.
 - Code review: two fixes (the harness checks `where` on every method, and the README points to `.env.example`). One pushback, a clean unknown itemId on a chapter test, which went to the PM backlog as Low.
+
+## 2026-12-04: api-hardening merged (#133); server units paused
+
+- The Tester passed `5c9ea09`, and CI is green. Merged as `8d64a74`.
+  - **P1:** a fresh GitHub clone ran the README block exactly as written. It built 4 times in a row, each leaving `dist/main.js`. `start:prod` gave the same 37 responses as `start:dev` on the throwaway branch. On `main`, `start:prod` exits 1.
+  - **P2 and P3:** 50 malformed-id requests all got a 400 with no id echo. On `main`: NUL gave a 500 on 7 of 8 routes, practice `scope.id` gave a 500, and a NUL itemId gave a 201 that decided the attempt.
+  - **P4:** 37 clean-id requests were identical on both builds, and learner-row hashes were unchanged across every refusal.
+- Findings:
+  - F1 is the missing CI step (Blocker 15).
+  - F2 to F4 are minor and ride with the deploy unit (checkpoint backlog).
+- The 20 `tst-ah-*` learners were left on the throwaway branch.
+- The Tester's scratch clone in the session scratchpad wasn't removed. The machine rule needs the founder's yes for `rm -rf`, and the scratchpad clears itself, so it was left.
+- Lead post-merge task done: the `ops/PROJECT.md` Build gotcha (`dist/main.js`, `tsBuildInfoFile`, no `workflow` scope).
+- Worktrees `api-hardening`, `test-api-hardening` and `test-ah-main` were removed, and `feat/api-hardening` was deleted. `feat/api-hardening-ci` is kept for Blocker 15.
+- **Server units are paused** (PM and Lead). Resume when #107 merges, when Blocker 2, 9 or 10 clears, or when the founder asks.
