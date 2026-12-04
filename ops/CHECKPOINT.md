@@ -21,7 +21,7 @@ Get the beta slice ([#22](https://github.com/amshahed/sensei/issues/22)) into th
    - **Next: Tester half 2 on the Mac**, a fresh Tester on the same commit and on `test-age-confirmation` (`br-red-mud-batele3k`). It runs S1 to S7 exactly as `test.md` "For half 2 (Mac)" lists. If the head moves, half 1 re-runs too.
    - Then G3 and the merge, the live deploy (`tech.md` 3.3: `pnpm prisma:deploy` from the main checkout), and the Alpha run.
    - Standing rulings: F1 is deferred to the backlog. Alpha accepts the branch evidence for P5. P6 end to end is Blocker 7 only.
-2. **`api-hardening`** (L.6.a; `ops/work/api-hardening/`): G1 passed 2026-12-03. It fixes the production start command, adds README production steps, refuses malformed ids (400/404, never 500), and fixes the F4 comment. **Next: the Tech Lead writes `tech.md`**; if it isn't there, restart it. **After this unit, pause server units** (PM and Lead agree, 2026-12-03): nothing left is worth a unit until #107 merges or a founder blocker clears. Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
+2. **`api-hardening`** (L.6.a, L.6.b; `ops/work/api-hardening/`): G1 and G2 passed 2026-12-04. It fixes the build output so `start:prod` works, adds README production steps, refuses malformed ids with 400 (a global route-param pipe plus five body ids), and fixes the F4 comment. **Next: the Developer implements `tech.md` section 10** in worktree `.claude/worktrees/api-hardening`, branch `feat/api-hardening`, and writes `dev.md`. If there's no `dev.md` and no PR, restart the Developer from the branch's commits. Then a fresh Tester, merge, and the `ops/PROJECT.md` gotcha (tech.md 10.9). **After this unit, pause server units** (PM and Lead agree, 2026-12-03). Founder-side items move the beta most: #107 half 2 on the Mac, and Blockers 10, 9 and 2.
 3. **Alpha run (G4)**, blocked on **Blocker 10**: a session that can tap and type in the simulator.
    - Device `Sensei 22a SE3` (UDID `D7C64108-6D56-4043-8801-6B8A84A790B1`) has Expo Go.
    - Start with `expo start --offline`, then `open_url exp://127.0.0.1:8081`.
@@ -42,6 +42,7 @@ If a Mac session and the server run at the same time, each edits only its own un
 | What | Where | State |
 |---|---|---|
 | `feat/age-confirmation` | Server worktree `.claude/worktrees/age-confirmation`, PR #107 | Half 1 PASS; half 2 needs the Mac |
+| `feat/api-hardening` | Server worktree `.claude/worktrees/api-hardening` | Developer implementing (G2 passed) |
 | Tester worktree (#107) | Server `.claude/worktrees/test-age-confirmation`, detached at `4c75871` | Kept for a re-run; remove after merge |
 | Old worktrees (Mac only) | `wt-14`, `wt-grading`, `wt-22a`, `wt-22b`, `test-66` to `test-78`, `authoring-hardening` | Merged work; safe to clean up |
 | Throwaway Neon branches | `test-78-check-explanation` (`br-red-forest-baxm7pzr`), `test-open-check-followup` (`br-winter-poetry-baq6sbs4`), `test-age-confirmation` (`br-red-mud-batele3k`) | Deleting needs the founder's yes (Blocker 11) |
