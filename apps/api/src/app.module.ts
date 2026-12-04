@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_PIPE } from '@nestjs/core';
+import { RouteIdPipe } from './common/request-id';
 import { configModuleOptions } from './config/config-options';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
@@ -38,5 +40,7 @@ import { VoyageModule } from './voyage/voyage.module';
     UsersModule,
     VoyageModule,
   ],
+  // Every route param is an id: a malformed one is a 400, never a 500 (L.6.b).
+  providers: [{ provide: APP_PIPE, useClass: RouteIdPipe }],
 })
 export class AppModule {}
