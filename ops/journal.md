@@ -259,3 +259,20 @@ Evidence gathered from GitHub, the live database, session transcripts and the co
 - **Declined:** `answer-limits/test.md` F1 (NEL), as an accepted cost; it has no learner gain (L.6.a point 4). Not picked: the placement adjective-kanji gap (no taught kanji affected; CI catches it), the authoring gate gaps and the untaught-word warning (they matter only for the audio wave, so take them up when Blocker 2 clears), and everything marked "after #107".
 - **For the Lead:** after this unit, I see no server item worth a unit's cost until #107 merges or a founder blocker clears. Pause server units then.
 - **G1 (Lead), 2026-12-03: `api-hardening` passed** (L.6.a). The Lead agrees with the PM: once it merges, server units pause. Nothing else on the server backlog is worth a unit's cost until #107 merges or a founder blocker clears (2, 9 or 10).
+
+## 2026-12-04: `api-hardening` plan written (Tech Lead)
+
+- `ops/work/api-hardening/tech.md` and decision **L.6.b**. Awaits G2.
+- **Build:** `tsconfig.build.json` gets `include: ["src"]` and `rootDir: "./src"`, so `nest build` writes `dist/main.js` and `start:prod` is unchanged. Measured in the scratchpad: the same JS, byte for byte, boots and serves `/health`. `nest start` falls back to `dist/main`, and `tsconfig.json` users (typecheck, Jest, ts-node seed and CLIs, ESLint) are unaffected. CI gains `test -f apps/api/dist/main.js`. The README gets production steps, a dev-stub warning and Node ≥ 22.13.
+- **Ids:** a global `RouteIdPipe` (`APP_PIPE` in `app.module.ts`) checks route params only. The five body ids are checked in their controllers. "Malformed" uses H.2.g's dropped set (Cc minus whitespace, plus lone surrogates). Every malformed id is a 400.
+- **Read-only probes on `test-open-check-followup`:**
+  - NUL in a lookup is Postgres 22021 (500);
+  - a lone surrogate is Prisma `InvalidArg` (500, reachable through body ids);
+  - U+0001, DEL, C1 and tab give no row (404);
+  - 0 of about 3,200 stored ids or slugs contain a refused character.
+- **Brief corrections, for the PM:**
+  - a chapter-test answer's itemId isn't refused on `main`: an unmatched one is dropped and the attempt decided (201);
+  - placement gives 409 once the attempt is done;
+  - the plan refuses every malformed id with 400 rather than keeping in-memory 404s (L.6.b point 6).
+- 2026-12-04, 02:32: **auto-resume worked end to end for the first time.** The watcher saw the real limit message at 23:12 (reset 2:30am), waited, and typed the resume prompt at 02:32. The Tech Lead had been cut off mid-plan with nothing on disk. The Lead resumed that same agent, which finished from its saved transcript.
+- **G2 (Lead), 2026-12-04: `api-hardening` passed** (`tech.md`, L.6.b). The build fix was tested in the scratchpad: byte-identical JS, `dist/main.js`, and `deleteOutDir` rules out a stale `dist/src/main.js`. The Lead accepts one 400 for every malformed id (section 1.5): it is within P2 and P3, and the brief's in-memory-404 premise was wrong for the chapter-test itemId (201 today) and for placement (409).

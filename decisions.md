@@ -2371,3 +2371,43 @@ Plan, spike and evidence in `ops/work/authoring-hardening/tech.md`.
 - Including NEL (see above).
 
 **How to reverse:** revert the PR. No data, schema or shared type changes. To take up NEL later, add a new entry amending H.2.g 1.1, with evidence of a learner answer that contains it. Full reasoning is in `ops/work/api-hardening/brief.md`.
+
+## Plan: api-hardening
+
+### L.6.b How L.6.a is built: the build roots at `src`, one global pipe for route ids, controller checks for body ids, and H.2.g's characters define "malformed" (decided by Tech Lead, 2026-12-04)
+
+**Decision:**
+1. **The build roots at `src`.** `apps/api/tsconfig.build.json` gets `"include": ["src"]` and `"rootDir": "./src"`. `nest build` writes `dist/main.js`, and `start:prod` (`node dist/main`) is unchanged. `prisma/seed.ts` leaves the build; it still runs through `ts-node` (`db:seed`). CI asserts `apps/api/dist/main.js` after the build. `tsconfig.json`, so typecheck, Jest, ESLint and `ts-node`, is untouched.
+2. **The README gets a production section:** install, build `@sensei/types`, `prisma:generate`, build the API, `start:prod`. It warns that an API without the Clerk keys runs in dev-stub mode. The Node prerequisite becomes ≥ 22.13.
+3. **An id is malformed when it contains a character `answerText` drops:** Unicode Cc except U+0009–000D and U+0085, or a lone surrogate. One predicate, `hasDroppedCharacter`, is exported from `common/answer-text.ts`. Tab, LF, VT, FF, CR and NEL in an id stay a 404, as today.
+4. **Address ids:** `RouteIdPipe` (`common/request-id.ts`) is registered as `APP_PIPE` in `app.module.ts`. It checks only route params. Bodies, queries and `@CurrentUserId()` pass untouched, so answers (H.2.f), onboarding (#107) and `?tz=` are never refused by it.
+5. **Body ids:** the five in L.6.a are checked in their controllers after the shape guard, before the service: practice `scope.id` and `itemId`, placement `itemId`, chapter-test `answers[].itemId`, relocate `chapterId`.
+6. **Every malformed id is a 400** `Malformed id: <field> contains a control character or an unpaired surrogate.`, including the ids that today get 404, 409 or 201 from an in-memory match. This refines L.6.a point 2's second bullet, within its promises. The message never echoes the id.
+
+**Why:**
+- **Measured on `main`:**
+  - only `prisma/seed.ts` widens the compile root;
+  - rooting at `src` emits byte-identical JS at `dist/`, which boots;
+  - `nest start` falls back from `dist/src/main` to `dist/main`, so the dev scripts keep working.
+- An explicit `rootDir` fails the build (TS6059) instead of silently moving the entry again. Changing the script to `dist/src/main` would break the moment the inferred root changed.
+- **Measured on the throwaway branch:**
+  - NUL in a lookup is Postgres 22021, a 500;
+  - a lone surrogate is a Prisma `InvalidArg`, a 500, reachable through JSON body ids;
+  - U+0001, DEL, C1 and tab return no row;
+  - no stored id (about 3,200 across items, lessons and slugs, chapters, modules, checks and attempts) contains a refused character.
+- A chapter-test answer's itemId is not refused today. An unmatched one is dropped and the attempt is decided (201). A check is needed there regardless.
+- A global pipe covers every current and future route param. It is registered where the HTTP harness sees it, and it is not in `auth.module.ts` (#107).
+- Body ids need per-route knowledge, so the owning controller checks them, following H.2.g point 5.
+- One status for every malformed id doesn't depend on service internals. P2 and P3 allow 400 everywhere.
+
+**Rejected:**
+- Changing `start:prod` to `node dist/src/main`; `entryFile` in `nest-cli.json`; moving the seed into `src`.
+- Per-param pipes on eight handlers.
+- Middleware.
+- A guard.
+- `useGlobalPipes` in `main.ts`, which the harness doesn't run.
+- A global pipe that also inspects bodies (it would touch answers and #107's onboarding).
+- Refusing all of Cc (it turns harmless 404s into 400s, against P4's wording).
+- Keeping the in-memory 404 and 409 per route.
+
+**How to reverse:** revert the PR. No data, schema or shared-type change. Local `dist` folders rebuild to the old layout. Full plan in `ops/work/api-hardening/tech.md`.
